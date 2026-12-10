@@ -591,3 +591,34 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
     assert del_ok.status_code == 200
     assert del_ok.json()["status"] == "deleted"
     assert client.get("/api/user/apps", headers=h1).json() == []
+
+    # When SMTP is configured and succeeds, OTP is delivered by email and not exposed in dev preview
+    r_again = client.post("/api/user/apps", headers=h1, json={"name": "smtp-app", "url": "https://shop.example.com"})
+    assert r_again.status_code == 201
+    smtp_app_id = r_again.json()["application"]["id"]
+    sent_messages = []
+
+    async def fake_smtp_send(msg, **_kwargs):
+        sent_messages.append((msg["To"], msg["Subject"], msg.get_content()))
+
+    app_runtime = client.app.state.runtime
+    orig_host = app_runtime.notifier.settings.smtp_host
+    orig_user = app_runtime.notifier.settings.smtp_username
+    app_runtime.notifier.settings.smtp_host = "smtp.gmail.com"
+    app_runtime.notifier.settings.smtp_username = "alerts@gmail.com"
+    try:
+        with patch("app.modules.alerts.notifier.aiosmtplib.send", side_effect=fake_smtp_send):
+            email_otp = client.post(f"/api/user/apps/{smtp_app_id}/delete-otp", headers=h1)
+        assert email_otp.status_code == 200
+        body_json = email_otp.json()
+        assert body_json["delivery"] == "email"
+        assert "dev_otp_preview" not in body_json
+        assert len(sent_messages) == 1
+        assert sent_messages[0][0] == "u1@example.com"
+        import re as _re
+        match = _re.search(r"OTP:\s*(\d{6})", sent_messages[0][2])
+        assert match is not None
+        assert client.delete(f"/api/user/apps/{smtp_app_id}?otp={match.group(1)}", headers=h1).status_code == 200
+    finally:
+        app_runtime.notifier.settings.smtp_host = orig_host
+        app_runtime.notifier.settings.smtp_username = orig_user

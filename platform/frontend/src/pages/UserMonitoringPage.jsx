@@ -463,9 +463,15 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
             </div>
             <p className="muted" style={{ marginTop: 0, fontSize: "0.84rem" }}>
               Deleting <strong>{deleteTarget.name}</strong> stops 24/7 monitoring permanently.
-              {deleteOtpInfo?.recipient && (
-                <> Enter the 6-digit OTP sent to <strong>{deleteOtpInfo.recipient}</strong>.</>
-              )}
+              {deleteOtpInfo?.delivery === "email" ? (
+                <>
+                  {" "}We sent a 6-digit OTP email to <strong>{deleteOtpInfo.recipient}</strong>. Check your inbox (and spam folder).
+                </>
+              ) : deleteOtpInfo?.recipient ? (
+                <>
+                  {" "}Enter the 6-digit OTP for <strong>{deleteOtpInfo.recipient}</strong> below.
+                </>
+              ) : null}
             </p>
 
             {deleteOtpInfo?.dev_otp_preview && (
@@ -476,11 +482,15 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
                   border: "1px dashed var(--border-strong)",
                   background: "var(--bg-input)",
                   marginBottom: "0.75rem",
-                  fontSize: "0.82rem",
+                  fontSize: "0.8rem",
                 }}
               >
-                Email Preview OTP (configure <code>SMTP_HOST</code> in <code>.env</code> for live SMTP):{" "}
-                <strong style={{ letterSpacing: "0.14em" }}>{deleteOtpInfo.dev_otp_preview}</strong>
+                <div style={{ marginBottom: "0.25rem" }}>
+                  Live email not sent ({deleteOtpInfo.email_error || "SMTP not configured in .env"}).
+                </div>
+                <div>
+                  Preview OTP: <strong style={{ letterSpacing: "0.14em" }}>{deleteOtpInfo.dev_otp_preview}</strong>
+                </div>
               </div>
             )}
 
