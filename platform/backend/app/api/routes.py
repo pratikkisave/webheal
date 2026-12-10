@@ -1628,9 +1628,9 @@ async def request_user_app_delete_otp(
     # Also deliver via user's Slack/Telegram alert channels if configured
     if pref is not None:
         if pref.slack_enabled and pref.slack_webhook_url:
-            await runtime.notifier._send_slack(pref.slack_webhook_url, f"Deletion OTP for {app.name}: {code}")
+            await runtime.notifier._send_slack(pref.slack_webhook_url, subject, body)
         if pref.telegram_enabled and pref.telegram_chat_id:
-            await runtime.notifier._send_telegram(pref.telegram_chat_id, f"Deletion OTP for {app.name}: {code}")
+            await runtime.notifier._send_telegram(pref.telegram_chat_id, subject, body)
 
     response: dict[str, Any] = {
         "status": "otp_sent",
