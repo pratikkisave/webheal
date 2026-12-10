@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
@@ -326,15 +327,16 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
         )}
       </div>
 
-      {editingApp && (
-        <div
-          className="drawer-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Monitoring settings for ${editingApp.name}`}
-          onClick={() => setEditingApp(null)}
-        >
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+      {editingApp &&
+        createPortal(
+          <div
+            className="drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Monitoring settings for ${editingApp.name}`}
+            onClick={() => setEditingApp(null)}
+          >
+            <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-header">
               <div>
                 <div style={{ fontWeight: 700, fontSize: "1.02rem" }}>
@@ -438,18 +440,20 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
-      {deleteTarget && (
-        <div
-          className="google-chooser-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Delete application OTP verification"
-          onClick={() => !otpBusy && setDeleteTarget(null)}
-        >
-          <div className="card google-chooser-modal" onClick={(e) => e.stopPropagation()}>
+      {deleteTarget &&
+        createPortal(
+          <div
+            className="google-chooser-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Delete application OTP verification"
+            onClick={() => !otpBusy && setDeleteTarget(null)}
+          >
+            <div className="card google-chooser-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
               <h3 style={{ margin: 0 }}>OTP Verification Required</h3>
               <button
@@ -499,6 +503,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
                 <label htmlFor="deleteAppOtp">6-Digit OTP Code</label>
                 <input
                   id="deleteAppOtp"
+                  autoFocus
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
@@ -536,8 +541,9 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {apps.length > 0 && <TelemetryCharts samples={metrics} />}
 

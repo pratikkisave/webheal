@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
 
@@ -241,14 +242,15 @@ export default function IncidentsPage({ liveTick, onAskAdvisor }) {
         </table>
       </div>
 
-      {selected && (
-        <div
-          className="drawer-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Incident #${selected.id} investigation`}
-          onClick={() => setSelected(null)}
-        >
+      {selected &&
+        createPortal(
+          <div
+            className="drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Incident #${selected.id} investigation`}
+            onClick={() => setSelected(null)}
+          >
           <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-header">
               <div>
@@ -329,8 +331,9 @@ export default function IncidentsPage({ liveTick, onAskAdvisor }) {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
