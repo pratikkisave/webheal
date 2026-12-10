@@ -121,7 +121,10 @@ export const api = {
   getUserApps: () => request("/api/user/apps"),
   createUserApp: (payload) =>
     request("/api/user/apps", { method: "POST", body: JSON.stringify(payload) }),
-  deleteUserApp: (id) => request(`/api/user/apps/${id}`, { method: "DELETE" }),
+  requestDeleteUserAppOtp: (id) =>
+    request(`/api/user/apps/${id}/delete-otp`, { method: "POST" }),
+  deleteUserApp: (id, otp) =>
+    request(`/api/user/apps/${id}?otp=${encodeURIComponent(otp || "")}`, { method: "DELETE" }),
   updateUserAppSettings: (id, payload) =>
     request(`/api/user/apps/${id}/settings`, {
       method: "PATCH",

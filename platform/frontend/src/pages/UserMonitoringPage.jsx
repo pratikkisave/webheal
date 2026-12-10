@@ -18,6 +18,11 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
   const [editingApp, setEditingApp] = useState(null);
   const [fleetFilter, setFleetFilter] = useState("ALL");
   const [copiedBadge, setCopiedBadge] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteOtpInfo, setDeleteOtpInfo] = useState(null);
+  const [otpInput, setOtpInput] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
 
   const isPaid = plan === "pro" || plan === "enterprise";
 
@@ -74,12 +79,41 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
     }
   }
 
-  async function handleRemove(id, appName) {
-    await api.deleteUserApp(id);
-    addToast?.("Removed", `Stopped 24/7 monitoring for ${appName}`, "info");
-    if (selectedId === id) setSelectedId(null);
-    if (editingApp?.id === id) setEditingApp(null);
-    load();
+  async function startDeleteOtpFlow(app) {
+    setDeleteTarget(app);
+    setDeleteOtpInfo(null);
+    setOtpInput("");
+    setOtpError("");
+    setOtpBusy(true);
+    try {
+      const info = await api.requestDeleteUserAppOtp(app.id);
+      setDeleteOtpInfo(info);
+    } catch (err) {
+      setOtpError(err.message);
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function confirmDeleteWithOtp(e) {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    setOtpError("");
+    setOtpBusy(true);
+    try {
+      await api.deleteUserApp(deleteTarget.id, otpInput.trim());
+      addToast?.("Removed", `OTP verified — stopped 24/7 monitoring for ${deleteTarget.name}`, "info");
+      if (selectedId === deleteTarget.id) setSelectedId(null);
+      if (editingApp?.id === deleteTarget.id) setEditingApp(null);
+      setDeleteTarget(null);
+      setDeleteOtpInfo(null);
+      setOtpInput("");
+      await load();
+    } catch (err) {
+      setOtpError(err.message);
+    } finally {
+      setOtpBusy(false);
+    }
   }
 
   async function handleSaveAppSettings(e) {
@@ -281,7 +315,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
                   className="btn btn-sm btn-danger"
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleRemove(app.id, app.name);
+                    startDeleteOtpFlow(app);
                   }}
                 >
                   Stop
@@ -403,6 +437,94 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="google-chooser-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete application OTP verification"
+          onClick={() => !otpBusy && setDeleteTarget(null)}
+        >
+          <div className="card google-chooser-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
+              <h3 style={{ margin: 0 }}>OTP Verification Required</h3>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={otpBusy}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+            </div>
+            <p className="muted" style={{ marginTop: 0, fontSize: "0.84rem" }}>
+              Deleting <strong>{deleteTarget.name}</strong> stops 24/7 monitoring permanently.
+              {deleteOtpInfo?.recipient && (
+                <> Enter the 6-digit OTP sent to <strong>{deleteOtpInfo.recipient}</strong>.</>
+              )}
+            </p>
+
+            {deleteOtpInfo?.dev_otp_preview && (
+              <div
+                style={{
+                  padding: "0.65rem 0.75rem",
+                  borderRadius: "7px",
+                  border: "1px dashed var(--border-strong)",
+                  background: "var(--bg-input)",
+                  marginBottom: "0.75rem",
+                  fontSize: "0.82rem",
+                }}
+              >
+                Email Preview OTP (configure <code>SMTP_HOST</code> in <code>.env</code> for live SMTP):{" "}
+                <strong style={{ letterSpacing: "0.14em" }}>{deleteOtpInfo.dev_otp_preview}</strong>
+              </div>
+            )}
+
+            <form onSubmit={confirmDeleteWithOtp} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              <div>
+                <label htmlFor="deleteAppOtp">6-Digit OTP Code</label>
+                <input
+                  id="deleteAppOtp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  placeholder="Enter 6-digit OTP"
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  style={{
+                    fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+                    fontSize: "1.1rem",
+                    letterSpacing: "0.22em",
+                    textAlign: "center",
+                  }}
+                />
+              </div>
+
+              {otpError && (
+                <div style={{ color: "var(--text-primary)", fontSize: "0.82rem", fontWeight: 600 }}>
+                  {otpError}
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "space-between", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={otpBusy}
+                  onClick={() => startDeleteOtpFlow(deleteTarget)}
+                >
+                  Resend OTP
+                </button>
+                <button type="submit" className="btn btn-danger btn-sm" disabled={otpBusy || !otpInput.trim()}>
+                  {otpBusy ? "Verifying..." : "Verify OTP & Delete"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
