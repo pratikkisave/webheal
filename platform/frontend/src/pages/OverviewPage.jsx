@@ -316,7 +316,7 @@ export default function OverviewPage({ liveTick, addToast }) {
 
       {selectedApp && (
         <div className="muted" style={{ fontSize: "0.8rem", marginBottom: "0.5rem" }}>
-          Inspecting telemetry stream for <strong>{selectedApp.name}</strong> ({metrics.length} samples)
+          {`Telemetry stream: ${selectedApp.name} (${metrics.length} samples)`}
         </div>
       )}
       <TelemetryCharts samples={metrics} />

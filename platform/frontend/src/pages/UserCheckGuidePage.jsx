@@ -103,7 +103,7 @@ export default function UserCheckGuidePage({ addToast }) {
       { label: "2. TLS / SSL Audit", done: completed, detail: report ? (report.tls_valid === null ? "HTTP" : report.tls_valid ? "Valid" : "Invalid") : loading ? "Checking..." : "Ready" },
       { label: "3. Endpoint Discovery", done: completed, detail: report ? `HTTP ${report.http_status_code || "ERR"}` : loading ? "Probing..." : "Ready" },
       { label: "4. Latency Benchmark", done: completed, detail: report ? `${report.response_time_ms}ms` : loading ? "Timing..." : "Ready" },
-      { label: "5. Readiness Score", done: completed, detail: report ? `${report.health_score}/100` : loading ? "Scoring..." : "Ready" },
+      { label: "5. Readiness Score", done: completed, detail: report ? `Status: ${report.status}` : loading ? "Scoring..." : "Ready" },
     ];
   }, [report, loading]);
 
