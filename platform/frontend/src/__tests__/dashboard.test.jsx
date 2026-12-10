@@ -1,0 +1,798 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import StatusBadge from "../components/StatusBadge";
+import ToastContainer from "../components/ToastContainer";
+import { AuthProvider } from "../hooks/useAuth";
+import { ThemeProvider, useTheme } from "../hooks/useTheme";
+import LoginPage from "../pages/LoginPage";
+import OverviewPage from "../pages/OverviewPage";
+import PublicStatusPage from "../pages/PublicStatusPage";
+import UserCheckGuidePage from "../pages/UserCheckGuidePage";
+import UserPremiumPlansPage from "../pages/UserPremiumPlansPage";
+import UserReportsAlertsPage from "../pages/UserReportsAlertsPage";
+import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
+import AdminUsersPage from "../pages/AdminUsersPage";
+import AdvisorChatbot from "../components/AdvisorChatbot";
+import Layout from "../components/Layout";
+
+vi.mock("react-chartjs-2", () => ({
+  Line: () => <div data-testid="mock-line-chart" />,
+  Bar: () => <div data-testid="mock-bar-chart" />,
+  Doughnut: () => <div data-testid="mock-doughnut-chart" />,
+}));
+
+function ThemeProbe() {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button type="button" onClick={toggleTheme}>
+      theme:{theme}
+    </button>
+  );
+}
+
+describe("Self-Healing Dashboard UI", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("renders StatusBadge with normalized class", () => {
+    render(<StatusBadge value="RESOLVED" />);
+    const el = screen.getByText("RESOLVED");
+    expect(el).toHaveClass("badge", "badge-resolved");
+  });
+
+  it("renders and dismisses ToastContainer items", () => {
+    const onDismiss = vi.fn();
+    render(
+      <ToastContainer
+        toasts={[{ id: 42, title: "Fault Detected", message: "db_failure", variant: "error" }]}
+        onDismiss={onDismiss}
+      />
+    );
+    expect(screen.getByText("Fault Detected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button"));
+    expect(onDismiss).toHaveBeenCalledWith(42);
+  });
+
+  it("toggles between dark and light monochrome themes", () => {
+    render(
+      <ThemeProvider>
+        <ThemeProbe />
+      </ThemeProvider>
+    );
+    const btn = screen.getByRole("button");
+    expect(btn).toHaveTextContent("theme:dark");
+    fireEvent.click(btn);
+    expect(btn).toHaveTextContent("theme:light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  });
+
+  it("submits login credentials via API", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          access_token: "jwt-token-123",
+          email: "admin@selfheal.local",
+          role: "admin",
+          full_name: "Platform Admin",
+        }),
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("tab", { name: "User" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Admin" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Admin" }));
+    expect(screen.getByText("Admin Sign In")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/email/i), {
+      target: { value: "operator@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: "test-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/login"),
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            email: "operator@example.com",
+            password: "test-password",
+            portal: "admin",
+          }),
+        })
+      );
+    });
+    expect(localStorage.getItem("selfheal_token")).toBe("jwt-token-123");
+  });
+
+  it("blocks mismatched portal role in AuthProvider", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          access_token: "viewer-token",
+          email: "user@example.com",
+          role: "viewer",
+          full_name: "User",
+        }),
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Admin" }));
+    fireEvent.change(screen.getByLabelText(/email/i), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: "pass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Access denied: Admin credentials required for the Admin portal.")
+      ).toBeInTheDocument();
+    });
+    expect(localStorage.getItem("selfheal_token")).toBeNull();
+  });
+
+  it("allows user registration and Continue with Google on User tab", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/api/auth/providers")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ google_enabled: false, google_client_id: "", dev_google_auth_enabled: true }),
+        };
+      }
+      if (u.includes("/api/auth/google")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              access_token: "google-jwt",
+              email: "me@gmail.com",
+              role: "viewer",
+              full_name: "Me",
+              plan: "free",
+            }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    // Register tab visible on User portal
+    fireEvent.click(screen.getByRole("tab", { name: "Register" }));
+    expect(screen.getByText("Create User Account")).toBeInTheDocument();
+
+    // Continue with Google flow opens Choose an account modal & saves device account
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/i }));
+    expect(screen.getByRole("dialog", { name: /Choose an account/i })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Google Email"), {
+      target: { value: "me@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google Account/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/google"),
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    expect(localStorage.getItem("selfheal_token")).toBe("google-jwt");
+    expect(JSON.parse(localStorage.getItem("selfheal_device_google_accounts"))).toEqual([
+      { email: "me@gmail.com", full_name: "Me" },
+    ]);
+  });
+
+  it("shows remembered device Google accounts in Choose an account modal for 1-click sign-in", async () => {
+    localStorage.setItem(
+      "selfheal_device_google_accounts",
+      JSON.stringify([{ email: "saved.user@gmail.com", full_name: "Saved User" }])
+    );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/api/auth/providers")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ google_enabled: false, google_client_id: "", dev_google_auth_enabled: true }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            access_token: "device-google-jwt",
+            email: "saved.user@gmail.com",
+            role: "viewer",
+            full_name: "Saved User",
+            plan: "free",
+          }),
+      };
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/i }));
+    expect(screen.getByText("saved.user@gmail.com")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Saved User/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/google"),
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    expect(localStorage.getItem("selfheal_token")).toBe("device-google-jwt");
+  });
+
+  it("invokes Google select_account OAuth chooser when GOOGLE_CLIENT_ID is configured", async () => {
+    let tokenCallback = null;
+    const requestAccessToken = vi.fn(() => {
+      tokenCallback?.({ access_token: "live-google-access-token" });
+    });
+    window.google = {
+      accounts: {
+        id: { initialize: vi.fn(), prompt: vi.fn() },
+        oauth2: {
+          initTokenClient: vi.fn((cfg) => {
+            tokenCallback = cfg.callback;
+            return { requestAccessToken };
+          }),
+        },
+      },
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/api/auth/providers")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              google_enabled: true,
+              google_client_id: "test-client-id.apps.googleusercontent.com",
+              dev_google_auth_enabled: false,
+            }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            access_token: "oauth-jwt",
+            email: "real.device@gmail.com",
+            role: "viewer",
+            full_name: "Real User",
+            plan: "free",
+          }),
+      };
+    });
+
+    try {
+      render(
+        <ThemeProvider>
+          <AuthProvider>
+            <MemoryRouter>
+              <LoginPage />
+            </MemoryRouter>
+          </AuthProvider>
+        </ThemeProvider>
+      );
+
+      await waitFor(() => {
+        expect(window.google.accounts.oauth2.initTokenClient).toHaveBeenCalled();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Continue with Google/i }));
+      expect(requestAccessToken).toHaveBeenCalledWith({ prompt: "select_account" });
+
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining("/api/auth/google"),
+          expect.objectContaining({
+            method: "POST",
+            body: JSON.stringify({ access_token: "live-google-access-token" }),
+          })
+        );
+      });
+      expect(localStorage.getItem("selfheal_token")).toBe("oauth-jwt");
+    } finally {
+      delete window.google;
+    }
+  });
+
+  it("renders OverviewPage KPI cards, app status, and charts", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith("/api/apps")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify([
+              {
+                id: 1,
+                name: "target-primary",
+                health_url: "http://localhost:8001/health",
+                status: "UP",
+                availability_percent: 99.5,
+                latest_metric: {
+                  response_time_ms: 14.2,
+                  cpu_percent: 18.0,
+                  memory_percent: 42.0,
+                  error_rate: 0.0,
+                  db_connected: true,
+                },
+              },
+            ]),
+        };
+      }
+      if (u.endsWith("/api/reports/summary")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              availability_percent: 99.5,
+              auto_recovery_percent: 100.0,
+              auto_recovered_count: 5,
+              total_incidents: 5,
+              average_mttd_seconds: 0.05,
+              average_mttr_seconds: 2.1,
+            }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify([
+            {
+              timestamp: new Date().toISOString(),
+              cpu_percent: 18.0,
+              memory_percent: 42.0,
+              response_time_ms: 14.2,
+              error_rate: 0.0,
+            },
+          ]),
+      };
+    });
+
+    render(
+      <ThemeProvider>
+        <OverviewPage liveTick={0} />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("target-primary")).toBeInTheDocument();
+      expect(screen.getByText("2.1s")).toBeInTheDocument();
+    });
+    expect(screen.getByText("UP")).toBeInTheDocument();
+    expect(screen.getAllByTestId("mock-line-chart")).toHaveLength(2);
+  });
+
+  it("renders UserCheckGuidePage and probes URL health first", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          input_url: "http://127.0.0.1:8001",
+          normalized_base_url: "http://127.0.0.1:8001",
+          discovered_health_url: "http://127.0.0.1:8001/health",
+          status: "UP",
+          health_score: 100,
+          http_status_code: 200,
+          response_time_ms: 12.5,
+          dns_time_ms: 1.2,
+          tls_valid: null,
+          tls_days_remaining: null,
+          tls_issuer: null,
+          db_connected: true,
+          server_header: "uvicorn",
+          health_payload: { status: "healthy" },
+          issues: [],
+          recommendations: ["Ready for autonomous monitoring."],
+        }),
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <UserCheckGuidePage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Check Web App Health/i }));
+    await waitFor(() => {
+      expect(screen.getByText("100/100")).toBeInTheDocument();
+    });
+    expect(screen.getByText("http://127.0.0.1:8001/health")).toBeInTheDocument();
+  });
+
+  it("renders AdminUrlChecksPage and focused 4-tab Admin sidebar", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "admin@example.com", role: "admin", full_name: "Admin" })
+    );
+    const { unmount } = render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <Layout wsConnected={true} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByText("Users & Plans")).toBeInTheDocument();
+    expect(screen.getByText("User URL Checks")).toBeInTheDocument();
+    expect(screen.getByText("Incidents")).toBeInTheDocument();
+    expect(screen.queryByText("Rules & Policies")).not.toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify([
+          {
+            id: 1,
+            user_email: "user@example.com",
+            discovered_health_url: "https://site.example.com/health",
+            status: "UP",
+            health_score: 100,
+            http_status_code: 200,
+            response_time_ms: 14.2,
+            issues: [],
+            checked_at: new Date().toISOString(),
+          },
+        ]),
+    });
+
+    render(<AdminUrlChecksPage liveTick={0} />);
+    await waitFor(() => {
+      expect(screen.getByText("user@example.com")).toBeInTheDocument();
+    });
+    expect(screen.getByText("100/100")).toBeInTheDocument();
+  });
+
+  it("restricts viewer user layout to Check Web App and Buy Premium only", () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "user@example.com", role: "viewer", full_name: "Demo User", plan: "free" })
+    );
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <Layout wsConnected={false} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByText("Check Web App")).toBeInTheDocument();
+    expect(screen.getByText("Buy Premium")).toBeInTheDocument();
+    expect(screen.queryByText("Rules & Policies")).not.toBeInTheDocument();
+    expect(screen.queryByText("Applications")).not.toBeInTheDocument();
+    expect(screen.queryByText("Run MAPE-K Cycle")).not.toBeInTheDocument();
+  });
+
+  it("renders UserCheckGuidePage and UserPremiumPlansPage purchase flow", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "user@example.com", role: "viewer", full_name: "Demo User", plan: "free" })
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith("/api/plans")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify([
+              { id: "free", name: "Starter Check", monthly_price: 0, annual_price: 0, tagline: "Manual", features: ["URL Probe"] },
+              { id: "pro", name: "Pro Self-Healing", monthly_price: 29, annual_price: 24, tagline: "Auto", highlighted: true, features: ["24/7 MAPE-K"] },
+            ]),
+        };
+      }
+      if (u.endsWith("/api/plans/subscribe")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ id: 2, email: "user@example.com", role: "viewer", full_name: "Demo User", plan: "pro", is_active: true }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <UserCheckGuidePage />
+            <UserPremiumPlansPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText("How to Check Your Web Application")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Pro Self-Healing")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Buy Pro Self-Healing/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Buy Premium/i }));
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem("selfheal_user")).plan).toBe("pro");
+    });
+  });
+
+  it("shows 24/7 Monitor tab for paid user and renders AdminUsersPage history", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "pro@example.com", role: "viewer", full_name: "Pro User", plan: "pro" })
+    );
+    const { unmount } = render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <Layout wsConnected={false} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByText("24/7 Monitor")).toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          summary: {
+            total_accounts: 2,
+            customer_users: 1,
+            free_users: 0,
+            pro_users: 1,
+            enterprise_users: 0,
+            paid_subscribers: 1,
+            estimated_mrr_usd: 29,
+            user_monitored_apps: 1,
+          },
+          users: [
+            {
+              id: 2,
+              full_name: "Pro User",
+              email: "pro@example.com",
+              role: "viewer",
+              plan: "pro",
+              monitored_apps_count: 1,
+              created_at: new Date().toISOString(),
+              last_login_at: new Date().toISOString(),
+              monitored_apps: [
+                { id: 1, name: "my-site", health_url: "https://demo.example.com/health", status: "UP" },
+              ],
+              subscription_history: [
+                {
+                  id: 1,
+                  previous_plan: "free",
+                  plan_id: "pro",
+                  billing_cycle: "monthly",
+                  amount_usd: 29,
+                  subscribed_at: new Date().toISOString(),
+                },
+              ],
+            },
+          ],
+          subscription_history: [
+            {
+              id: 1,
+              user_email: "pro@example.com",
+              previous_plan: "free",
+              plan_id: "pro",
+              billing_cycle: "monthly",
+              amount_usd: 29,
+              subscribed_at: new Date().toISOString(),
+            },
+          ],
+        }),
+    });
+
+    render(
+      <ThemeProvider>
+        <AdminUsersPage liveTick={0} />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("pro@example.com").length).toBeGreaterThanOrEqual(1);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(screen.getByText(/my-site/)).toBeInTheDocument();
+  });
+
+  it("opens AdvisorChatbot and returns suggestions for unresolved faults", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/api/advisor/status")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ gemini_configured: true, gemini_model: "gemini-2.5-flash" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            fault_category: "db_failure",
+            incident_id: 7,
+            incident_status: "ESCALATED",
+            powered_by: "gemini:gemini-2.5-flash",
+            gemini_configured: true,
+            exact_error: {
+              app_name: "target-primary",
+              http_status_code: 503,
+              error_summary: "HTTP 503: database_disconnected",
+              failed_recovery_attempts: ["reconnect_db: connection refused"],
+              log_lines: ["ERROR: PostgreSQL down"],
+            },
+            reply: "Check PostgreSQL max_connections.",
+            suggestions: ["Check pg_stat_activity"],
+          }),
+      };
+    });
+
+    render(
+      <AuthProvider>
+        <AdvisorChatbot />
+      </AuthProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /AI Error Advisor/i }));
+    fireEvent.change(screen.getByLabelText("Ask AI Advisor"), {
+      target: { value: "Why did DB fail?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/HTTP 503: database_disconnected/i)).toBeInTheDocument();
+      expect(screen.getByText(/Check PostgreSQL max_connections/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText("GEMINI")).toBeInTheDocument();
+  });
+
+  it("renders UserReportsAlertsPage and PublicStatusPage", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/api/user/reports/summary")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              availability_percent: 99.9,
+              auto_recovery_percent: 100,
+              auto_recovered_count: 2,
+              total_incidents: 2,
+              average_mttd_seconds: 0.2,
+              average_mttr_seconds: 3.1,
+              per_app: [{ app_id: 1, app_name: "my-web", status: "UP", healthy_samples: 99, total_samples: 100, availability_percent: 99.0 }],
+            }),
+        };
+      }
+      if (u.includes("/api/user/alerts/settings")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              email_enabled: true,
+              slack_enabled: false,
+              telegram_enabled: false,
+              notify_email: "owner@example.com",
+              slack_webhook_url: "",
+              telegram_chat_id: "",
+            }),
+        };
+      }
+      if (u.includes("/api/public/status/")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              app_name: "my-web",
+              status: "UP",
+              availability_percent: 99.9,
+              latest_latency_ms: 18,
+              last_checked_at: new Date().toISOString(),
+              recent_incidents: [],
+            }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    });
+
+    const { unmount } = render(<UserReportsAlertsPage liveTick={0} />);
+    await waitFor(() => {
+      expect(screen.getByText("my-web")).toBeInTheDocument();
+      expect(screen.getByText("99.9%")).toBeInTheDocument();
+    });
+    unmount();
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter>
+          <PublicStatusPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByText("my-web")).toBeInTheDocument();
+    });
+    expect(screen.getByText("UP")).toBeInTheDocument();
+  });
+});
