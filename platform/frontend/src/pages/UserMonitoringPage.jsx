@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
@@ -16,6 +16,8 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
   const [url, setUrl] = useState("http://127.0.0.1:8001");
   const [busy, setBusy] = useState(false);
   const [editingApp, setEditingApp] = useState(null);
+  const [fleetFilter, setFleetFilter] = useState("ALL");
+  const [copiedBadge, setCopiedBadge] = useState(false);
 
   const isPaid = plan === "pro" || plan === "enterprise";
 
@@ -37,6 +39,20 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
   useEffect(() => {
     load();
   }, [isPaid, liveTick, selectedId]);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === "Escape") setEditingApp(null);
+    }
+    if (editingApp) window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editingApp]);
+
+  const filteredApps = useMemo(() => {
+    if (fleetFilter === "ALL") return apps;
+    if (fleetFilter === "HEALTHY") return apps.filter((a) => !a.maintenance_mode && a.status === "UP");
+    return apps.filter((a) => a.maintenance_mode || a.status !== "UP");
+  }, [apps, fleetFilter]);
 
   async function handleAddApp(e) {
     e.preventDefault();
@@ -112,6 +128,17 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
     }
   }
 
+  async function copyBadgeMarkdown(slug) {
+    const md = `![Uptime](${api.baseUrl}/api/public/badge/${slug}.svg)`;
+    try {
+      await navigator.clipboard?.writeText(md);
+      setCopiedBadge(true);
+      setTimeout(() => setCopiedBadge(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
   if (!isPaid) {
     return (
       <div className="card">
@@ -133,7 +160,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
         <div>
           <h1>24/7 Continuous Web Monitoring</h1>
           <div className="muted">
-            Monitor websites continuously, configure recovery webhooks, maintenance mode &amp; share public status pages
+            Monitor production web services continuously, trigger recovery webhooks, manage maintenance windows &amp; public status pages
           </div>
         </div>
         <span className="badge badge-up">24/7 CONTINUOUS ACTIVE • {plan.toUpperCase()}</span>
@@ -168,6 +195,30 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
         </form>
       </div>
 
+      {apps.length > 0 && (
+        <div className="filter-bar">
+          <div className="chip-group" role="group" aria-label="Filter monitored fleet">
+            {[
+              { id: "ALL", label: `All Services (${apps.length})` },
+              { id: "HEALTHY", label: "Healthy Services" },
+              { id: "ATTENTION", label: "Maintenance / Alerts" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`chip-btn${fleetFilter === item.id ? " active" : ""}`}
+                onClick={() => setFleetFilter(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <span className="muted" style={{ fontSize: "0.78rem" }}>
+            Click any service card to inspect its live telemetry chart
+          </span>
+        </div>
+      )}
+
       <div className="grid-cards">
         {apps.length === 0 ? (
           <div className="card">
@@ -176,7 +227,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
             </p>
           </div>
         ) : (
-          apps.map((app) => (
+          filteredApps.map((app) => (
             <div
               key={app.id}
               className="card"
@@ -184,19 +235,23 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
               style={{
                 cursor: "pointer",
                 borderColor: app.id === selectedId ? "var(--text-primary)" : undefined,
+                borderWidth: app.id === selectedId ? "1.5px" : undefined,
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
                 <strong>{app.name}</strong>
                 <StatusBadge value={app.maintenance_mode ? "DEGRADED" : app.status} />
               </div>
-              <div className="muted" style={{ fontSize: "0.78rem", margin: "0.25rem 0 0.7rem" }}>
+              <div className="muted" style={{ fontSize: "0.78rem", margin: "0.25rem 0 0.7rem", wordBreak: "break-all" }}>
                 {app.health_url}
               </div>
               <div className="kpi-value" style={{ fontSize: "1.5rem" }}>
                 <AnimatedNumber value={app.availability_percent} suffix="%" />
               </div>
-              <div className="muted" style={{ fontSize: "0.78rem", marginBottom: "0.65rem" }}>
+              <div className="meter-track" style={{ marginBottom: "0.55rem" }}>
+                <div className="meter-fill" style={{ width: `${Math.min(100, app.availability_percent || 0)}%` }} />
+              </div>
+              <div className="muted" style={{ fontSize: "0.78rem", marginBottom: "0.75rem" }}>
                 Every {app.check_interval_seconds || 10}s • Latency: {app.latest_metric?.response_time_ms ?? 0}ms
                 {app.maintenance_mode && " • MAINTENANCE"}
               </div>
@@ -207,6 +262,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingApp({ ...app });
+                    setCopiedBadge(false);
                   }}
                 >
                   Settings
@@ -237,83 +293,117 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
       </div>
 
       {editingApp && (
-        <div className="card" style={{ marginBottom: "1.25rem", borderColor: "var(--text-primary)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-            <h3 style={{ margin: 0 }}>Monitoring &amp; Recovery Settings — {editingApp.name}</h3>
-            <button type="button" className="btn btn-sm" onClick={() => setEditingApp(null)}>
-              Close
-            </button>
-          </div>
-          <form onSubmit={handleSaveAppSettings} className="form-grid">
-            <div>
-              <label htmlFor="checkInterval">Check Interval</label>
-              <select
-                id="checkInterval"
-                value={editingApp.check_interval_seconds}
-                onChange={(e) =>
-                  setEditingApp({ ...editingApp, check_interval_seconds: Number(e.target.value) })
-                }
-              >
-                <option value={5}>Every 5 seconds</option>
-                <option value={10}>Every 10 seconds</option>
-                <option value={30}>Every 30 seconds</option>
-                <option value={60}>Every 60 seconds</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="expectedCode">Expected HTTP Code</label>
-              <input
-                id="expectedCode"
-                type="number"
-                value={editingApp.expected_status_code || 200}
-                onChange={(e) =>
-                  setEditingApp({ ...editingApp, expected_status_code: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div style={{ gridColumn: "span 2" }}>
-              <label htmlFor="webhookUrl">Custom Recovery Webhook URL (optional)</label>
-              <input
-                id="webhookUrl"
-                placeholder="https://api.render.com/deploy/... or https://your-site.com/restart"
-                value={editingApp.recovery_webhook_url || ""}
-                onChange={(e) =>
-                  setEditingApp({ ...editingApp, recovery_webhook_url: e.target.value })
-                }
-              />
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-              <input
-                type="checkbox"
-                style={{ width: "auto" }}
-                checked={Boolean(editingApp.maintenance_mode)}
-                onChange={(e) =>
-                  setEditingApp({ ...editingApp, maintenance_mode: e.target.checked })
-                }
-              />
-              Maintenance Mode (Pause Alerts)
-            </label>
-            <div style={{ display: "flex", gap: "0.45rem" }}>
-              <button type="submit" className="btn btn-primary btn-sm">
-                Save Settings
+        <div
+          className="drawer-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Monitoring settings for ${editingApp.name}`}
+          onClick={() => setEditingApp(null)}
+        >
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "1.02rem" }}>
+                  Service Configuration — {editingApp.name}
+                </div>
+                <div className="muted" style={{ fontSize: "0.78rem" }}>
+                  Probe cadence, auto-recovery webhook &amp; public status badge
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setEditingApp(null)}>
+                Close
               </button>
-              {editingApp.recovery_webhook_url && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => handleTestWebhook(editingApp.id)}
-                >
-                  Test Webhook
-                </button>
+            </div>
+
+            <div className="drawer-body">
+              <form onSubmit={handleSaveAppSettings} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <div>
+                  <label htmlFor="checkInterval">Check Interval</label>
+                  <select
+                    id="checkInterval"
+                    value={editingApp.check_interval_seconds}
+                    onChange={(e) =>
+                      setEditingApp({ ...editingApp, check_interval_seconds: Number(e.target.value) })
+                    }
+                  >
+                    <option value={5}>Every 5 seconds</option>
+                    <option value={10}>Every 10 seconds</option>
+                    <option value={30}>Every 30 seconds</option>
+                    <option value={60}>Every 60 seconds</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="expectedCode">Expected HTTP Code</label>
+                  <input
+                    id="expectedCode"
+                    type="number"
+                    value={editingApp.expected_status_code || 200}
+                    onChange={(e) =>
+                      setEditingApp({ ...editingApp, expected_status_code: Number(e.target.value) })
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="webhookUrl">Custom Recovery Webhook URL (optional)</label>
+                  <input
+                    id="webhookUrl"
+                    placeholder="https://api.render.com/deploy/... or https://your-site.com/restart"
+                    value={editingApp.recovery_webhook_url || ""}
+                    onChange={(e) =>
+                      setEditingApp({ ...editingApp, recovery_webhook_url: e.target.value })
+                    }
+                  />
+                </div>
+
+                <label style={{ display: "flex", alignItems: "center", gap: "0.55rem", textTransform: "none" }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto" }}
+                    checked={Boolean(editingApp.maintenance_mode)}
+                    onChange={(e) =>
+                      setEditingApp({ ...editingApp, maintenance_mode: e.target.checked })
+                    }
+                  />
+                  Maintenance Mode (Pause Alerts during scheduled deploy)
+                </label>
+
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Save Settings
+                  </button>
+                  {editingApp.recovery_webhook_url && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleTestWebhook(editingApp.id)}
+                    >
+                      Test Webhook
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {editingApp.public_slug && (
+                <div className="card" style={{ padding: "0.9rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
+                    <strong style={{ fontSize: "0.84rem" }}>Embeddable Uptime Badge</strong>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => copyBadgeMarkdown(editingApp.public_slug)}
+                    >
+                      {copiedBadge ? "Copied" : "Copy Markdown"}
+                    </button>
+                  </div>
+                  <code style={{ display: "block", wordBreak: "break-all" }}>
+                    {`![Uptime](${api.baseUrl}/api/public/badge/${editingApp.public_slug}.svg)`}
+                  </code>
+                </div>
               )}
             </div>
-          </form>
-          {editingApp.public_slug && (
-            <div className="muted" style={{ marginTop: "0.85rem", fontSize: "0.8rem" }}>
-              Embeddable SVG Badge:{" "}
-              <code>{`![Uptime](${api.baseUrl}/api/public/badge/${editingApp.public_slug}.svg)`}</code>
-            </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -342,7 +432,7 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
               incidents.map((inc) => (
                 <tr key={inc.id}>
                   <td>{new Date(inc.detected_at).toLocaleString()}</td>
-                  <td>{inc.app_name}</td>
+                  <td><strong>{inc.app_name}</strong></td>
                   <td><code>{inc.fault_type}</code></td>
                   <td><StatusBadge value={inc.status} /></td>
                   <td>{inc.resolved_by_action || "-"}</td>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -23,12 +23,20 @@ const HOW_IT_WORKS = [
   },
 ];
 
+const PROBE_PRESETS = [
+  { label: "Sample Target App (:8001)", url: "http://127.0.0.1:8001" },
+  { label: "Platform API Health (:8000)", url: "http://127.0.0.1:8000/health" },
+];
+
 export default function UserCheckGuidePage({ addToast }) {
   const { plan } = useAuth();
   const [url, setUrl] = useState("http://127.0.0.1:8001");
   const [report, setReport] = useState(null);
   const [history, setHistory] = useState([]);
+  const [historySearch, setHistorySearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
+  const [copiedReport, setCopiedReport] = useState(false);
 
   async function loadHistory() {
     try {
@@ -48,6 +56,7 @@ export default function UserCheckGuidePage({ addToast }) {
     try {
       const res = await api.probeUrl(targetUrl);
       setReport(res);
+      setShowRawJson(false);
       addToast?.(
         `Health Check: ${res.status}`,
         `Score ${res.health_score}/100 (${res.response_time_ms}ms)`,
@@ -66,13 +75,45 @@ export default function UserCheckGuidePage({ addToast }) {
     runCheck(url);
   }
 
+  async function copyReportJson() {
+    if (!report) return;
+    try {
+      await navigator.clipboard?.writeText(JSON.stringify(report, null, 2));
+      setCopiedReport(true);
+      setTimeout(() => setCopiedReport(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  const filteredHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return history;
+    return history.filter(
+      (item) =>
+        String(item.discovered_health_url || "").toLowerCase().includes(q) ||
+        String(item.status || "").toLowerCase().includes(q)
+    );
+  }, [history, historySearch]);
+
+  const probeStages = useMemo(() => {
+    const completed = Boolean(report) && !loading;
+    return [
+      { label: "1. DNS Resolution", done: completed, detail: report ? `${report.dns_time_ms}ms` : loading ? "Resolving..." : "Ready" },
+      { label: "2. TLS / SSL Audit", done: completed, detail: report ? (report.tls_valid === null ? "HTTP" : report.tls_valid ? "Valid" : "Invalid") : loading ? "Checking..." : "Ready" },
+      { label: "3. Endpoint Discovery", done: completed, detail: report ? `HTTP ${report.http_status_code || "ERR"}` : loading ? "Probing..." : "Ready" },
+      { label: "4. Latency Benchmark", done: completed, detail: report ? `${report.response_time_ms}ms` : loading ? "Timing..." : "Ready" },
+      { label: "5. Readiness Score", done: completed, detail: report ? `${report.health_score}/100` : loading ? "Scoring..." : "Ready" },
+    ];
+  }, [report, loading]);
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>How to Check Your Web Application</h1>
           <div className="muted">
-            Follow the 3-step diagnostic workflow below to inspect uptime, SSL, DNS, and latency for any web URL
+            Enterprise 5-stage diagnostic probe for uptime, SSL, DNS, endpoint latency, and recovery readiness
           </div>
         </div>
         <Link to="/upgrade" className="btn btn-primary">
@@ -93,7 +134,22 @@ export default function UserCheckGuidePage({ addToast }) {
       </div>
 
       <div className="card" style={{ marginBottom: "1.25rem" }}>
-        <h3>Run Live Web Application Health Check</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+          <h3 style={{ margin: 0 }}>Run Live Web Application Health Check</h3>
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            {PROBE_PRESETS.map((preset) => (
+              <button
+                key={preset.url}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setUrl(preset.url)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <form onSubmit={handleCheck} className="form-grid">
           <div style={{ gridColumn: "span 3" }}>
             <label htmlFor="userProbeUrl">Web Application URL</label>
@@ -109,6 +165,18 @@ export default function UserCheckGuidePage({ addToast }) {
             {loading ? "Checking URL..." : "Check Web App Health"}
           </button>
         </form>
+
+        <div className="probe-stages">
+          {probeStages.map((s) => (
+            <div key={s.label} className={`probe-stage${s.done ? " done" : ""}`}>
+              <span className={`status-dot${loading ? " is-pulsing" : ""}`} />
+              <div>
+                <div style={{ fontWeight: 600 }}>{s.label}</div>
+                <div className="muted" style={{ fontSize: "0.72rem" }}>{s.detail}</div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {report && (
@@ -155,7 +223,17 @@ export default function UserCheckGuidePage({ addToast }) {
 
           <div className="grid-charts">
             <div className="card">
-              <h3>Diagnostic Report</h3>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", marginBottom: "0.65rem" }}>
+                <h3 style={{ margin: 0 }}>Diagnostic Report</h3>
+                <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <button type="button" className="btn btn-sm" onClick={() => setShowRawJson((v) => !v)}>
+                    {showRawJson ? "Hide JSON" : "Raw Payload"}
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={copyReportJson}>
+                    {copiedReport ? "Copied" : "Copy JSON"}
+                  </button>
+                </div>
+              </div>
               <div className="muted" style={{ marginBottom: "0.65rem" }}>
                 Health Endpoint Checked: <code>{report.discovered_health_url}</code>
               </div>
@@ -177,6 +255,11 @@ export default function UserCheckGuidePage({ addToast }) {
                   ))}
                 </ul>
               </div>
+              {showRawJson && (
+                <pre className="json-box" style={{ marginTop: "0.85rem" }}>
+                  {JSON.stringify(report.health_payload ?? report, null, 2)}
+                </pre>
+              )}
             </div>
 
             <div className="card">
@@ -184,7 +267,7 @@ export default function UserCheckGuidePage({ addToast }) {
               <p className="muted">
                 Manual URL checks show current status. Upgrade to <strong>Pro</strong> or{" "}
                 <strong>Enterprise</strong> to continuously monitor every 5 seconds, predict crashes
-                before outage, and automatically recover failed services.
+                before outage, trigger recovery webhooks, and automatically restore failed services.
               </p>
               <Link to="/upgrade" className="btn btn-primary">
                 Explore &amp; Buy Premium Plans →
@@ -195,7 +278,17 @@ export default function UserCheckGuidePage({ addToast }) {
       )}
 
       <div className="card table-wrap">
-        <h3>My URL Check History</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+          <h3 style={{ margin: 0 }}>My URL Check History</h3>
+          <input
+            type="search"
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+            placeholder="Filter history by URL or status..."
+            aria-label="Filter URL check history"
+            style={{ width: "240px" }}
+          />
+        </div>
         <table>
           <thead>
             <tr>
@@ -208,12 +301,16 @@ export default function UserCheckGuidePage({ addToast }) {
             </tr>
           </thead>
           <tbody>
-            {history.length === 0 ? (
+            {filteredHistory.length === 0 ? (
               <tr>
-                <td colSpan="6" className="muted">No URL checks run yet. Enter a URL above to begin.</td>
+                <td colSpan="6" className="muted">
+                  {history.length === 0
+                    ? "No URL checks run yet. Enter a URL above to begin."
+                    : "No checks match your search filter."}
+                </td>
               </tr>
             ) : (
-              history.map((item) => (
+              filteredHistory.map((item) => (
                 <tr key={item.id}>
                   <td>{new Date(item.checked_at).toLocaleString()}</td>
                   <td><code>{item.discovered_health_url}</code></td>
