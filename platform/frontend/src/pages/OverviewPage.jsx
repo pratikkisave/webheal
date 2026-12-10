@@ -1,8 +1,41 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
 import AnimatedNumber from "../components/AnimatedNumber";
 import StatusBadge from "../components/StatusBadge";
+
+const MAPEK_STAGES = [
+  {
+    id: "monitor",
+    label: "1. Monitor",
+    role: "HTTP health, latency, CPU, RAM, DB & logs",
+  },
+  {
+    id: "analyze",
+    label: "2. Analyze",
+    role: "Threshold breach + z-score / IsolationForest",
+  },
+  {
+    id: "plan",
+    label: "3. Plan",
+    role: "Root-cause diagnosis + preferred recovery policy",
+  },
+  {
+    id: "execute",
+    label: "4. Execute",
+    role: "Docker restart, Nginx reroute, webhook, cache flush",
+  },
+  {
+    id: "verify",
+    label: "5. Verify",
+    role: "Health probe confirmation, MTTR log or escalate",
+  },
+  {
+    id: "knowledge",
+    label: "6. Knowledge",
+    role: "PostgreSQL history & preferred-action ranking",
+  },
+];
 
 export default function OverviewPage({ liveTick, addToast }) {
   const [apps, setApps] = useState([]);
@@ -10,6 +43,11 @@ export default function OverviewPage({ liveTick, addToast }) {
   const [metrics, setMetrics] = useState([]);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
+  const [activeStage, setActiveStage] = useState("monitor");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [sampleLimit, setSampleLimit] = useState(40);
+  const [streamPaused, setStreamPaused] = useState(false);
 
   async function loadOverview() {
     try {
@@ -22,7 +60,7 @@ export default function OverviewPage({ liveTick, addToast }) {
       const targetId = selectedAppId || appList[0]?.id;
       if (targetId) {
         setSelectedAppId(targetId);
-        const series = await api.getAppMetrics(targetId, 40);
+        const series = await api.getAppMetrics(targetId, sampleLimit);
         setMetrics(series);
       }
       setError("");
@@ -33,34 +71,67 @@ export default function OverviewPage({ liveTick, addToast }) {
   }
 
   useEffect(() => {
+    if (streamPaused && apps.length > 0) return;
     loadOverview();
-  }, [liveTick, selectedAppId]);
+  }, [liveTick, selectedAppId, sampleLimit]);
+
+  const filteredApps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return apps.filter((app) => {
+      if (statusFilter !== "ALL" && String(app.status || "").toUpperCase() !== statusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        app.name.toLowerCase().includes(q) ||
+        String(app.health_url || "").toLowerCase().includes(q)
+      );
+    });
+  }, [apps, search, statusFilter]);
+
+  const activeStageMeta = MAPEK_STAGES.find((s) => s.id === activeStage) || MAPEK_STAGES[0];
+  const selectedApp = apps.find((a) => a.id === selectedAppId) || null;
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>Platform Overview</h1>
-          <div className="muted">Live application health, telemetry streams, and SLA status</div>
-        </div>
-        {apps.length > 0 && (
-          <div style={{ minWidth: "220px" }}>
-            <select
-              value={selectedAppId || ""}
-              onChange={(e) => setSelectedAppId(Number(e.target.value))}
-              aria-label="Select monitored application"
-            >
-              {apps.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({a.status})
-                </option>
-              ))}
-            </select>
+          <div className="muted">
+            Enterprise service reliability control plane, live telemetry, and autonomous MAPE-K recovery
           </div>
-        )}
+        </div>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={`btn btn-sm${streamPaused ? " btn-primary" : ""}`}
+            onClick={() => setStreamPaused((p) => !p)}
+          >
+            {streamPaused ? "Resume Stream" : "Pause Stream"}
+          </button>
+          {apps.length > 0 && (
+            <div style={{ minWidth: "210px" }}>
+              <select
+                value={selectedAppId || ""}
+                onChange={(e) => setSelectedAppId(Number(e.target.value))}
+                aria-label="Select monitored application"
+              >
+                {apps.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
-      {error && <div className="card" style={{ color: "var(--danger)", marginBottom: "1rem" }}>{error}</div>}
+      {error && (
+        <div className="card" style={{ borderColor: "var(--text-primary)", marginBottom: "1rem" }}>
+          {error}
+        </div>
+      )}
 
       <div className="grid-cards">
         <div className="card">
@@ -95,46 +166,160 @@ export default function OverviewPage({ liveTick, addToast }) {
         </div>
       </div>
 
+      <div className="card" style={{ marginBottom: "1.25rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+          <h3 style={{ margin: 0 }}>Autonomous MAPE-K Control Loop</h3>
+          <span className="muted" style={{ fontSize: "0.78rem" }}>
+            Click any stage to inspect active self-healing responsibility
+          </span>
+        </div>
+        <div className="pipeline-strip" style={{ marginBottom: "0.7rem" }}>
+          {MAPEK_STAGES.map((stage) => (
+            <button
+              key={stage.id}
+              type="button"
+              className={`pipeline-step${activeStage === stage.id ? " active" : ""}`}
+              onClick={() => setActiveStage(stage.id)}
+            >
+              <strong style={{ fontSize: "0.82rem" }}>{stage.label}</strong>
+              <span className="muted" style={{ fontSize: "0.71rem" }}>
+                Active Engine
+              </span>
+            </button>
+          ))}
+        </div>
+        <div
+          style={{
+            padding: "0.65rem 0.85rem",
+            borderRadius: "8px",
+            background: "var(--bg-input)",
+            border: "1px solid var(--border)",
+            fontSize: "0.84rem",
+          }}
+        >
+          <strong>{activeStageMeta.label}:</strong> {activeStageMeta.role}
+        </div>
+      </div>
+
+      <div className="filter-bar">
+        <div className="chip-group" role="group" aria-label="Service health filter">
+          {[
+            { id: "ALL", label: `All (${apps.length})` },
+            { id: "UP", label: "Healthy Services" },
+            { id: "DEGRADED", label: "Degraded" },
+            { id: "DOWN", label: "Critical" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`chip-btn${statusFilter === f.id ? " active" : ""}`}
+              onClick={() => setStatusFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", gap: "0.55rem", alignItems: "center", flexWrap: "wrap" }}>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter services or endpoints..."
+            aria-label="Filter monitored services"
+            style={{ width: "220px" }}
+          />
+          <div className="chip-group" role="group" aria-label="Telemetry window">
+            {[20, 40, 80].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`chip-btn${sampleLimit === n ? " active" : ""}`}
+                onClick={() => setSampleLimit(n)}
+              >
+                {n} pts
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {apps.length === 0 ? (
         <div className="card" style={{ marginBottom: "1.25rem" }}>
           <p className="muted" style={{ margin: 0 }}>
             No user web applications monitored yet. Once a user buys a plan and adds a URL in the User Portal, live 24/7 monitoring metrics will appear here.
           </p>
         </div>
+      ) : filteredApps.length === 0 ? (
+        <div className="card" style={{ marginBottom: "1.25rem" }}>
+          <p className="muted" style={{ margin: 0 }}>
+            No monitored services match the current filter criteria.
+          </p>
+        </div>
       ) : (
         <div className="grid-cards">
-          {apps.map((app) => (
-            <div
-              key={app.id}
-              className="card"
-              onClick={() => setSelectedAppId(app.id)}
-              style={{
-                cursor: "pointer",
-                borderColor: app.id === selectedAppId ? "var(--accent)" : undefined,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong>{app.name}</strong>
-                <StatusBadge value={app.status} />
+          {filteredApps.map((app) => {
+            const cpu = Math.min(100, Math.max(0, Number(app.latest_metric?.cpu_percent ?? 0)));
+            const mem = Math.min(100, Math.max(0, Number(app.latest_metric?.memory_percent ?? 0)));
+            const isSelected = app.id === selectedAppId;
+            return (
+              <div
+                key={app.id}
+                className="card"
+                onClick={() => setSelectedAppId(app.id)}
+                style={{
+                  cursor: "pointer",
+                  borderColor: isSelected ? "var(--accent)" : undefined,
+                  borderWidth: isSelected ? "1.5px" : undefined,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                  <strong>{app.name}</strong>
+                  <StatusBadge value={app.status} />
+                </div>
+                <div className="muted" style={{ fontSize: "0.78rem", margin: "0.25rem 0 0.75rem", wordBreak: "break-all" }}>
+                  {app.health_url}
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", marginBottom: "0.75rem" }}>
+                  <div className="meter-row">
+                    <div className="meter-label">
+                      <span className="muted">CPU Load</span>
+                      <strong>{cpu.toFixed(1)}%</strong>
+                    </div>
+                    <div className="meter-track">
+                      <div className="meter-fill" style={{ width: `${cpu}%` }} />
+                    </div>
+                  </div>
+                  <div className="meter-row">
+                    <div className="meter-label">
+                      <span className="muted">Memory</span>
+                      <strong>{mem.toFixed(1)}%</strong>
+                    </div>
+                    <div className="meter-track">
+                      <div className="meter-fill" style={{ width: `${mem}%` }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.35rem", fontSize: "0.82rem" }}>
+                  <div>Uptime: <strong>{app.availability_percent}%</strong></div>
+                  <div>Latency: <strong>{app.latest_metric?.response_time_ms ?? 0}ms</strong></div>
+                  <div>Error Rate: <strong>{((app.latest_metric?.error_rate ?? 0) * 100).toFixed(1)}%</strong></div>
+                  <div>DB: <strong>{app.latest_metric?.db_connected === false ? "DOWN" : "OK"}</strong></div>
+                </div>
               </div>
-              <div className="muted" style={{ fontSize: "0.78rem", margin: "0.25rem 0 0.75rem" }}>
-                {app.health_url}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem", fontSize: "0.84rem" }}>
-                <div>Uptime: <strong>{app.availability_percent}%</strong></div>
-                <div>Latency: <strong>{app.latest_metric?.response_time_ms ?? 0}ms</strong></div>
-                <div>CPU: <strong>{app.latest_metric?.cpu_percent ?? 0}%</strong></div>
-                <div>Memory: <strong>{app.latest_metric?.memory_percent ?? 0}%</strong></div>
-                <div>Error Rate: <strong>{((app.latest_metric?.error_rate ?? 0) * 100).toFixed(1)}%</strong></div>
-                <div>DB: <strong>{app.latest_metric?.db_connected === false ? "DOWN" : "OK"}</strong></div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
+      {selectedApp && (
+        <div className="muted" style={{ fontSize: "0.8rem", marginBottom: "0.5rem" }}>
+          Inspecting telemetry stream for <strong>{selectedApp.name}</strong> ({metrics.length} samples)
+        </div>
+      )}
       <TelemetryCharts samples={metrics} />
     </div>
   );
 }
-
