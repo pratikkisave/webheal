@@ -9,6 +9,7 @@ import LoginPage from "../pages/LoginPage";
 import OverviewPage from "../pages/OverviewPage";
 import PublicStatusPage from "../pages/PublicStatusPage";
 import UserCheckGuidePage from "../pages/UserCheckGuidePage";
+import UserMonitoringPage from "../pages/UserMonitoringPage";
 import UserPremiumPlansPage from "../pages/UserPremiumPlansPage";
 import UserReportsAlertsPage from "../pages/UserReportsAlertsPage";
 import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
@@ -819,5 +820,90 @@ describe("Self-Healing Dashboard UI", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Run MAPE-K Autonomous Cycle Now/i }));
     expect(onCycle).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires OTP verification before deleting a paid user monitored web application", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "pro@example.com", role: "viewer", full_name: "Pro User", plan: "pro" })
+    );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts) => {
+      const u = String(url);
+      if (u.endsWith("/api/user/apps")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify([
+              {
+                id: 1,
+                name: "prod-web",
+                health_url: "https://prod.example.com/health",
+                status: "UP",
+                availability_percent: 99.9,
+                check_interval_seconds: 10,
+                latest_metric: { response_time_ms: 15 },
+              },
+            ]),
+        };
+      }
+      if (u.includes("/api/user/apps/1/delete-otp")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              status: "otp_sent",
+              delivery: "preview",
+              recipient: "pro@example.com",
+              expires_in_seconds: 300,
+              dev_otp_preview: "654321",
+            }),
+        };
+      }
+      if (u.includes("/api/user/apps/1?otp=654321") && opts?.method === "DELETE") {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ status: "deleted", app_name: "prod-web" }),
+        };
+      }
+      if (u.includes("/api/user/incidents") || u.includes("/metrics")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify([]) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({}) };
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <UserMonitoringPage liveTick={0} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("prod-web")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: /Delete application OTP verification/i })).toBeInTheDocument();
+      expect(screen.getByText("654321")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("6-Digit OTP Code"), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Verify OTP & Delete/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/api/user/apps/1?otp=654321"),
+        expect.objectContaining({ method: "DELETE" })
+      );
+    });
   });
 });

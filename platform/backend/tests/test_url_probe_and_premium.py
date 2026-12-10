@@ -571,3 +571,23 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
     assert bill.status_code == 200
     assert bill.json()["current_plan"] == "pro"
     assert len(bill.json()["history"]) == 1
+
+    # Feature 7: OTP-authenticated web app deletion
+    # Deletion without OTP must be blocked
+    assert client.delete(f"/api/user/apps/{app1_id}", headers=h1).status_code == 400
+    # Another user cannot request OTP for app1
+    assert client.post(f"/api/user/apps/{app1_id}/delete-otp", headers=h2).status_code == 404
+    # Request OTP for owned app
+    otp_req = client.post(f"/api/user/apps/{app1_id}/delete-otp", headers=h1)
+    assert otp_req.status_code == 200
+    otp_data = otp_req.json()
+    assert otp_data["status"] == "otp_sent"
+    otp_code = otp_data["dev_otp_preview"]
+    assert len(otp_code) == 6
+    # Wrong OTP fails
+    assert client.delete(f"/api/user/apps/{app1_id}?otp=000000", headers=h1).status_code == 400
+    # Valid OTP deletes app cleanly
+    del_ok = client.delete(f"/api/user/apps/{app1_id}?otp={otp_code}", headers=h1)
+    assert del_ok.status_code == 200
+    assert del_ok.json()["status"] == "deleted"
+    assert client.get("/api/user/apps", headers=h1).json() == []
