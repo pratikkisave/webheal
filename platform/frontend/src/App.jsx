@@ -32,6 +32,12 @@ function ProtectedApp() {
     });
   }, []);
 
+  const openAdvisorGeneral = useCallback(() => {
+    setAdvisorPrompt({
+      message: "Inspect current application health and recommend recovery steps if needed.",
+    });
+  }, []);
+
   const addToast = useCallback((title, message, variant = "info") => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev.slice(-4), { id, title, message, variant }]);
@@ -94,7 +100,11 @@ function ProtectedApp() {
           path="/"
           element={
             user ? (
-              <Layout wsConnected={connected} onRefreshTick={handleManualTick} />
+              <Layout
+                wsConnected={connected}
+                onRefreshTick={handleManualTick}
+                onOpenAdvisor={openAdvisorGeneral}
+              />
             ) : (
               <Navigate to="/login" replace />
             )
