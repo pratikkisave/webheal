@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from sqlalchemy import text
+from sqlalchemy import inspect as sa_inspect, text
 
 from app.api.routes import router as api_router
 from app.core.config import Settings, get_settings
@@ -87,49 +87,33 @@ async def lifespan(fastapi_app: FastAPI):
     logger.info("Starting Self-Healing Platform backend (env=%s)", settings.environment)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        # Ensure incremental columns exist on pre-existing SQLite/Postgres databases
-        for check_sql, alter_sql in [
-            (
-                "SELECT plan FROM users LIMIT 1",
-                "ALTER TABLE users ADD COLUMN plan VARCHAR(32) NOT NULL DEFAULT 'free'",
-            ),
-            (
-                "SELECT last_login_at FROM users LIMIT 1",
-                "ALTER TABLE users ADD COLUMN last_login_at DATETIME",
-            ),
-            (
-                "SELECT auth_provider FROM users LIMIT 1",
-                "ALTER TABLE users ADD COLUMN auth_provider VARCHAR(32) NOT NULL DEFAULT 'local'",
-            ),
-            (
-                "SELECT owner_user_id FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN owner_user_id INTEGER",
-            ),
-            (
-                "SELECT public_slug FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN public_slug VARCHAR(140)",
-            ),
-            (
-                "SELECT check_interval_seconds FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN check_interval_seconds INTEGER NOT NULL DEFAULT 10",
-            ),
-            (
-                "SELECT maintenance_mode FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN maintenance_mode BOOLEAN NOT NULL DEFAULT 0",
-            ),
-            (
-                "SELECT recovery_webhook_url FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN recovery_webhook_url VARCHAR(512) NOT NULL DEFAULT ''",
-            ),
-            (
-                "SELECT expected_status_code FROM applications LIMIT 1",
-                "ALTER TABLE applications ADD COLUMN expected_status_code INTEGER NOT NULL DEFAULT 200",
-            ),
-        ]:
-            try:
-                await conn.execute(text(check_sql))
-            except Exception:  # noqa: BLE001
-                await conn.execute(text(alter_sql))
+
+        # Ensure incremental columns exist cleanly on both SQLite and PostgreSQL/Supabase
+        def _sync_migrate_columns(sync_conn) -> None:
+            inspector = sa_inspect(sync_conn)
+            dialect = sync_conn.dialect.name
+            ts_type = "TIMESTAMP WITH TIME ZONE" if dialect == "postgresql" else "DATETIME"
+            bool_false = "false" if dialect == "postgresql" else "0"
+            migrations = [
+                ("users", "plan", "ALTER TABLE users ADD COLUMN plan VARCHAR(32) NOT NULL DEFAULT 'free'"),
+                ("users", "last_login_at", f"ALTER TABLE users ADD COLUMN last_login_at {ts_type}"),
+                ("users", "auth_provider", "ALTER TABLE users ADD COLUMN auth_provider VARCHAR(32) NOT NULL DEFAULT 'local'"),
+                ("applications", "owner_user_id", "ALTER TABLE applications ADD COLUMN owner_user_id INTEGER"),
+                ("applications", "public_slug", "ALTER TABLE applications ADD COLUMN public_slug VARCHAR(140)"),
+                ("applications", "check_interval_seconds", "ALTER TABLE applications ADD COLUMN check_interval_seconds INTEGER NOT NULL DEFAULT 10"),
+                ("applications", "maintenance_mode", f"ALTER TABLE applications ADD COLUMN maintenance_mode BOOLEAN NOT NULL DEFAULT {bool_false}"),
+                ("applications", "recovery_webhook_url", "ALTER TABLE applications ADD COLUMN recovery_webhook_url VARCHAR(512) NOT NULL DEFAULT ''"),
+                ("applications", "expected_status_code", "ALTER TABLE applications ADD COLUMN expected_status_code INTEGER NOT NULL DEFAULT 200"),
+            ]
+            existing_by_table: dict[str, set[str]] = {}
+            for table, column, alter_sql in migrations:
+                if table not in existing_by_table:
+                    existing_by_table[table] = {col["name"] for col in inspector.get_columns(table)}
+                if column not in existing_by_table[table]:
+                    sync_conn.execute(text(alter_sql))
+                    existing_by_table[table].add(column)
+
+        await conn.run_sync(_sync_migrate_columns)
 
     async with AsyncSessionLocal() as session:
         await seed_default_admin(session)

@@ -7,9 +7,9 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.core.config import get_settings
+from app.core.config import get_engine_connect_args, get_settings
 from app.core.db import Base
 import app.modules.knowledge.models  # noqa: F401  # register all ORM models
 
@@ -45,10 +45,10 @@ def do_run_migrations(connection) -> None:
 
 async def run_async_migrations() -> None:
     """Run migrations using an async engine."""
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_async_engine(
+        settings.database_url,
         poolclass=pool.NullPool,
+        connect_args=get_engine_connect_args(settings.database_url, settings.database_ssl),
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
