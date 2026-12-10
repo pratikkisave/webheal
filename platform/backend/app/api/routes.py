@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
+import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
@@ -24,6 +27,7 @@ from app.modules.auth.service import authenticate_user, issue_token_for_user
 from app.modules.knowledge.analytics import KnowledgeAnalytics
 from app.modules.knowledge.models import (
     AlertSettings,
+    AppDeleteOtp,
     Application,
     Incident,
     MetricSample,
@@ -1549,13 +1553,26 @@ async def test_user_app_webhook(
         return {"success": False, "status_code": 0, "response_preview": str(exc)}
 
 
-@router.delete("/api/user/apps/{app_id}")
-async def delete_user_app(
+class DeleteAppOtpRequest(BaseModel):
+    """OTP verification payload when deleting a user-monitored web app."""
+
+    otp: str = Field(min_length=4, max_length=12)
+
+
+def _hash_delete_otp(user_id: int, app_id: int, code: str, secret: str) -> str:
+    """Compute keyed SHA-256 digest for one-time app deletion OTP verification."""
+    raw = f"{user_id}:{app_id}:{code.strip()}:{secret}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+@router.post("/api/user/apps/{app_id}/delete-otp")
+async def request_user_app_delete_otp(
     app_id: int,
     current_user: User = Depends(get_current_user),
+    runtime: Any = Depends(_get_runtime),
     db: AsyncSession = Depends(get_db),
-) -> dict[str, str]:
-    """Remove a user-owned monitored web application."""
+) -> dict[str, Any]:
+    """Generate and email a 6-digit one-time OTP required to delete a monitored app."""
     app = (
         await db.execute(
             select(Application).where(
@@ -1566,9 +1583,137 @@ async def delete_user_app(
     ).scalar_one_or_none()
     if app is None:
         raise HTTPException(status_code=404, detail="Monitored application not found")
+
+    # Invalidate any active unconsumed delete OTPs for this app
+    prev_otps = (
+        await db.execute(
+            select(AppDeleteOtp).where(
+                AppDeleteOtp.user_id == current_user.id,
+                AppDeleteOtp.app_id == app.id,
+                AppDeleteOtp.consumed == False,  # noqa: E712
+            )
+        )
+    ).scalars().all()
+    for row in prev_otps:
+        row.consumed = True
+
+    code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+    challenge = AppDeleteOtp(
+        user_id=current_user.id,
+        app_id=app.id,
+        otp_hash=_hash_delete_otp(current_user.id, app.id, code, runtime.settings.jwt_secret_key),
+        attempts=0,
+        expires_at=expires_at,
+        consumed=False,
+    )
+    db.add(challenge)
+    await db.commit()
+
+    pref = (
+        await db.execute(
+            select(UserAlertPreference).where(UserAlertPreference.user_id == current_user.id)
+        )
+    ).scalar_one_or_none()
+    recipient = (pref.notify_email if pref and pref.notify_email else "") or current_user.email
+    subject = f"[Self-Healing Platform] OTP to Delete '{app.name}'"
+    body = (
+        f"Hello {current_user.full_name},\n\n"
+        f"Use this 6-digit OTP code to confirm deletion of monitored application '{app.name}' ({app.health_url}):\n\n"
+        f"OTP: {code}\n\n"
+        f"This code expires in 5 minutes. If you did not request this deletion, ignore this message."
+    )
+    email_status, _ = await runtime.notifier._send_email(recipient, subject, body)
+
+    # Also deliver via user's Slack/Telegram alert channels if configured
+    if pref is not None:
+        if pref.slack_enabled and pref.slack_webhook_url:
+            await runtime.notifier._send_slack(pref.slack_webhook_url, f"Deletion OTP for {app.name}: {code}")
+        if pref.telegram_enabled and pref.telegram_chat_id:
+            await runtime.notifier._send_telegram(pref.telegram_chat_id, f"Deletion OTP for {app.name}: {code}")
+
+    response: dict[str, Any] = {
+        "status": "otp_sent",
+        "delivery": "email" if email_status == "SENT" else "preview",
+        "recipient": recipient,
+        "expires_in_seconds": 300,
+    }
+    if email_status != "SENT" and runtime.settings.environment != "production":
+        response["dev_otp_preview"] = code
+    return response
+
+
+@router.delete("/api/user/apps/{app_id}")
+async def delete_user_app(
+    app_id: int,
+    otp: str | None = Query(default=None),
+    payload: DeleteAppOtpRequest | None = Body(default=None),
+    current_user: User = Depends(get_current_user),
+    runtime: Any = Depends(_get_runtime),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Remove a user-owned monitored web application after OTP verification."""
+    app = (
+        await db.execute(
+            select(Application).where(
+                Application.id == app_id,
+                Application.owner_user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if app is None:
+        raise HTTPException(status_code=404, detail="Monitored application not found")
+
+    submitted_otp = (otp or (payload.otp if payload else "") or "").strip()
+    if not submitted_otp:
+        raise HTTPException(
+            status_code=400,
+            detail="OTP verification required before deleting this web application. Request an OTP first.",
+        )
+
+    challenge = (
+        await db.execute(
+            select(AppDeleteOtp)
+            .where(
+                AppDeleteOtp.user_id == current_user.id,
+                AppDeleteOtp.app_id == app.id,
+                AppDeleteOtp.consumed == False,  # noqa: E712
+            )
+            .order_by(desc(AppDeleteOtp.id))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+    if challenge is None:
+        raise HTTPException(status_code=400, detail="No active OTP found. Request a new OTP.")
+
+    now = datetime.now(timezone.utc)
+    expires_at = challenge.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if now > expires_at:
+        challenge.consumed = True
+        await db.commit()
+        raise HTTPException(status_code=400, detail="OTP expired. Request a new 6-digit OTP.")
+
+    if challenge.attempts >= 5:
+        challenge.consumed = True
+        await db.commit()
+        raise HTTPException(status_code=429, detail="Too many invalid OTP attempts. Request a new OTP.")
+
+    expected_hash = _hash_delete_otp(
+        current_user.id, app.id, submitted_otp, runtime.settings.jwt_secret_key
+    )
+    if not hmac.compare_digest(challenge.otp_hash, expected_hash):
+        challenge.attempts += 1
+        await db.commit()
+        raise HTTPException(status_code=400, detail="Invalid OTP code. Check the code and try again.")
+
+    challenge.consumed = True
+    deleted_name = app.name
     await db.delete(app)
     await db.commit()
-    return {"status": "deleted"}
+    return {"status": "deleted", "app_name": deleted_name}
 
 
 @router.get("/api/user/apps/{app_id}/metrics")
