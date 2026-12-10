@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from app.core.config import get_settings
+from app.core.config import get_engine_connect_args, get_settings
 
 
 class Base(DeclarativeBase):
@@ -21,6 +21,7 @@ engine = create_async_engine(
     settings.database_url,
     echo=False,
     pool_pre_ping=True,
+    connect_args=get_engine_connect_args(settings.database_url, settings.database_ssl),
 )
 
 AsyncSessionLocal = async_sessionmaker(
