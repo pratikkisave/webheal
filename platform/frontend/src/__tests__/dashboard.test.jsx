@@ -795,4 +795,29 @@ describe("Self-Healing Dashboard UI", () => {
     });
     expect(screen.getByText("UP")).toBeInTheDocument();
   });
+
+  it("opens interactive Quick Command Palette and switches MAPE-K stages", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "admin@example.com", role: "admin", full_name: "Admin" })
+    );
+    const onCycle = vi.fn();
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <Layout wsConnected={true} onRefreshTick={onCycle} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Quick Command/i }));
+    expect(screen.getByRole("dialog", { name: /Command palette/i })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Search commands/i), {
+      target: { value: "MAPE-K" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Run MAPE-K Autonomous Cycle Now/i }));
+    expect(onCycle).toHaveBeenCalledTimes(1);
+  });
 });
