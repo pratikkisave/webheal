@@ -87,11 +87,15 @@ class NotificationService:
         """Send an email via SMTP if configured, otherwise return SKIPPED."""
         if not self.settings.smtp_host or not recipient:
             return "SKIPPED", "SMTP host or recipient not configured"
+        from_addr = self.settings.smtp_from_email
+        if (not from_addr or from_addr.endswith(".local")) and "@" in (self.settings.smtp_username or ""):
+            from_addr = self.settings.smtp_username
         msg = EmailMessage()
-        msg["From"] = self.settings.smtp_from_email
+        msg["From"] = from_addr
         msg["To"] = recipient
         msg["Subject"] = subject
         msg.set_content(body)
+        use_implicit_tls = int(self.settings.smtp_port) == 465
         try:
             await aiosmtplib.send(
                 msg,
@@ -99,7 +103,8 @@ class NotificationService:
                 port=self.settings.smtp_port,
                 username=self.settings.smtp_username or None,
                 password=self.settings.smtp_password or None,
-                start_tls=bool(self.settings.smtp_username),
+                use_tls=use_implicit_tls,
+                start_tls=False if use_implicit_tls else bool(self.settings.smtp_username),
             )
             return "SENT", None
         except Exception as exc:  # noqa: BLE001

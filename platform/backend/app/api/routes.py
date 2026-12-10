@@ -1623,7 +1623,7 @@ async def request_user_app_delete_otp(
         f"OTP: {code}\n\n"
         f"This code expires in 5 minutes. If you did not request this deletion, ignore this message."
     )
-    email_status, _ = await runtime.notifier._send_email(recipient, subject, body)
+    email_status, email_error = await runtime.notifier._send_email(recipient, subject, body)
 
     # Also deliver via user's Slack/Telegram alert channels if configured
     if pref is not None:
@@ -1635,6 +1635,8 @@ async def request_user_app_delete_otp(
     response: dict[str, Any] = {
         "status": "otp_sent",
         "delivery": "email" if email_status == "SENT" else "preview",
+        "email_status": email_status,
+        "email_error": email_error,
         "recipient": recipient,
         "expires_in_seconds": 300,
     }
