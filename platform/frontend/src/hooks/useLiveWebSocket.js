@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8000/ws/live";
+function resolveWsUrl() {
+  if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const host = window.location.hostname || "localhost";
+  return `${proto}//${host}:8000/ws/live`;
+}
 
 export function useLiveWebSocket(enabled, onMessage) {
   const [connected, setConnected] = useState(false);
@@ -12,33 +17,43 @@ export function useLiveWebSocket(enabled, onMessage) {
     let active = true;
     let ws;
     let timer;
+    let pingTimer;
 
     function connect() {
       if (!active) return;
       try {
-        ws = new WebSocket(WS_URL);
+        ws = new WebSocket(resolveWsUrl());
         ws.onopen = () => {
-          if (active) setConnected(true);
+          if (!active) return;
+          setConnected(true);
+          clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (ws?.readyState === WebSocket.OPEN) {
+              ws.send("ping");
+            }
+          }, 20000);
         };
         ws.onmessage = (evt) => {
           try {
             const parsed = JSON.parse(evt.data);
+            if (parsed?.type === "pong") return;
             handlerRef.current?.(parsed);
           } catch {
             // ignore malformed frame
           }
         };
         ws.onclose = () => {
+          clearInterval(pingTimer);
           if (active) {
             setConnected(false);
-            timer = setTimeout(connect, 3000);
+            timer = setTimeout(connect, 1500);
           }
         };
         ws.onerror = () => {
           ws?.close();
         };
       } catch {
-        timer = setTimeout(connect, 3000);
+        timer = setTimeout(connect, 1500);
       }
     }
 
@@ -46,10 +61,10 @@ export function useLiveWebSocket(enabled, onMessage) {
     return () => {
       active = false;
       clearTimeout(timer);
+      clearInterval(pingTimer);
       ws?.close();
     };
   }, [enabled]);
 
   return { connected };
 }
-

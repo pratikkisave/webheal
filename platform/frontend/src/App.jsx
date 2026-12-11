@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import AdvisorChatbot from "./components/AdvisorChatbot";
@@ -21,6 +21,8 @@ import UserReportsAlertsPage from "./pages/UserReportsAlertsPage";
 function ProtectedApp() {
   const { user, isAdmin } = useAuth();
   const [liveTick, setLiveTick] = useState(0);
+  const [lastEvent, setLastEvent] = useState(null);
+  const [liveEvents, setLiveEvents] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [advisorPrompt, setAdvisorPrompt] = useState(null);
 
@@ -52,7 +54,18 @@ function ProtectedApp() {
 
   const handleWsMessage = useCallback(
     (msg) => {
-      setLiveTick((n) => n + 1);
+      const eventRecord = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        ...msg,
+        receivedAt: msg.timestamp || new Date().toISOString(),
+      };
+      setLastEvent(eventRecord);
+      if (msg.type !== "stream_ready") {
+        setLiveEvents((prev) => [eventRecord, ...prev].slice(0, 20));
+      }
+      if (msg.type !== "metric_sample") {
+        setLiveTick((n) => n + 1);
+      }
       if (msg.type === "fault_detected") {
         addToast(
           `Fault Detected: ${msg.data?.app_name}`,
@@ -77,6 +90,15 @@ function ProtectedApp() {
   );
 
   const { connected } = useLiveWebSocket(Boolean(user), handleWsMessage);
+
+  // Automatic real-time polling fallback whenever WebSocket is disconnected
+  useEffect(() => {
+    if (!user || connected) return undefined;
+    const id = setInterval(() => {
+      setLiveTick((n) => n + 1);
+    }, 4000);
+    return () => clearInterval(id);
+  }, [user, connected]);
 
   async function handleManualTick() {
     try {
@@ -112,7 +134,17 @@ function ProtectedApp() {
         >
           {isAdmin ? (
             <>
-              <Route index element={<OverviewPage liveTick={liveTick} addToast={addToast} />} />
+              <Route
+                index
+                element={
+                  <OverviewPage
+                    liveTick={liveTick}
+                    lastEvent={lastEvent}
+                    liveEvents={liveEvents}
+                    addToast={addToast}
+                  />
+                }
+              />
               <Route path="users" element={<AdminUsersPage liveTick={liveTick} />} />
               <Route path="checks" element={<AdminUrlChecksPage liveTick={liveTick} />} />
               <Route
@@ -129,6 +161,8 @@ function ProtectedApp() {
                   <UserMonitoringPage
                     addToast={addToast}
                     liveTick={liveTick}
+                    lastEvent={lastEvent}
+                    liveEvents={liveEvents}
                     onAskAdvisor={openAdvisorForIncident}
                   />
                 }
