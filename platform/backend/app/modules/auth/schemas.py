@@ -52,3 +52,16 @@ class UserResponse(BaseModel):
     plan: str = "free"
     auth_provider: str = "local"
     is_active: bool
+
+
+class UserProfileUpdateRequest(BaseModel):
+    """Payload to update the authenticated user's profile."""
+
+    full_name: str = Field(min_length=2, max_length=120)
+
+
+class PasswordChangeRequest(BaseModel):
+    """Payload to update or set a local account password."""
+
+    current_password: str | None = None
+    new_password: str = Field(min_length=6, max_length=128)

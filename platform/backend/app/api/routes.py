@@ -18,11 +18,19 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.modules.advisor.chatbot import TroubleshootingAdvisor
 from app.modules.alerts.notifier import ensure_alert_settings
 from app.modules.auth.dependencies import get_current_user, require_admin
-from app.modules.auth.schemas import GoogleAuthRequest, LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.modules.auth.schemas import (
+    GoogleAuthRequest,
+    LoginRequest,
+    PasswordChangeRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserProfileUpdateRequest,
+    UserResponse,
+)
 from app.modules.auth.service import authenticate_user, issue_token_for_user
 from app.modules.knowledge.analytics import KnowledgeAnalytics
 from app.modules.knowledge.models import (
@@ -408,6 +416,44 @@ async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
         auth_provider=current_user.auth_provider,
         is_active=current_user.is_active,
     )
+
+
+@router.patch("/api/user/profile", response_model=UserResponse)
+async def update_user_profile(
+    payload: UserProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserResponse:
+    """Update the authenticated user's display name."""
+    current_user.full_name = payload.full_name.strip()
+    await db.commit()
+    await db.refresh(current_user)
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        role=current_user.role,
+        plan=current_user.plan,
+        auth_provider=current_user.auth_provider,
+        is_active=current_user.is_active,
+    )
+
+
+@router.post("/api/user/change-password")
+async def change_user_password(
+    payload: PasswordChangeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Change or set the authenticated user's password."""
+    if current_user.auth_provider != "google":
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.hashed_password
+        ):
+            raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    current_user.hashed_password = hash_password(payload.new_password)
+    await db.commit()
+    return {"status": "password_updated"}
 
 
 # ---------- Applications & Metrics Routes ----------
