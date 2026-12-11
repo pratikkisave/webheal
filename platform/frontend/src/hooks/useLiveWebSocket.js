@@ -24,7 +24,10 @@ export function useLiveWebSocket(enabled, onMessage) {
       try {
         ws = new WebSocket(resolveWsUrl());
         ws.onopen = () => {
-          if (!active) return;
+          if (!active) {
+            ws.close();
+            return;
+          }
           setConnected(true);
           clearInterval(pingTimer);
           pingTimer = setInterval(() => {
@@ -50,7 +53,9 @@ export function useLiveWebSocket(enabled, onMessage) {
           }
         };
         ws.onerror = () => {
-          ws?.close();
+          if (ws?.readyState === WebSocket.OPEN) {
+            ws.close();
+          }
         };
       } catch {
         timer = setTimeout(connect, 1500);
@@ -62,7 +67,15 @@ export function useLiveWebSocket(enabled, onMessage) {
       active = false;
       clearTimeout(timer);
       clearInterval(pingTimer);
-      ws?.close();
+      if (ws) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        } else {
+          // Defer close until onopen fires so StrictMode unmount doesn't log aborted handshake warnings
+          ws.onclose = null;
+          ws.onerror = null;
+        }
+      }
     };
   }, [enabled]);
 
