@@ -1150,6 +1150,7 @@ async def set_orchestrator_mode(
 @router.post("/api/probe/url")
 async def probe_web_url(
     payload: UrlProbeRequest,
+    runtime: Any = Depends(_get_runtime),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -1172,6 +1173,16 @@ async def probe_web_url(
         )
     )
     await db.commit()
+    await runtime.ws_manager.broadcast(
+        "url_checked",
+        {
+            "user_email": current_user.email,
+            "url": report.discovered_health_url,
+            "status": report.status,
+            "health_score": report.health_score,
+            "response_time_ms": report.response_time_ms,
+        },
+    )
     return report.model_dump(mode="json")
 
 
@@ -1208,6 +1219,15 @@ async def onboard_application_via_url(
     await db.refresh(app)
 
     snapshot = await runtime.monitoring.collect_for_app(db, app)
+    await runtime.ws_manager.broadcast(
+        "app_registered",
+        {
+            "app_id": app.id,
+            "app_name": app.name,
+            "owner_user_id": current_user.id,
+            "status": app.status,
+        },
+    )
     return {
         "application": {
             "id": app.id,
@@ -1263,6 +1283,7 @@ async def list_monitoring_plans() -> list[dict[str, Any]]:
 @router.post("/api/plans/subscribe", response_model=UserResponse)
 async def subscribe_plan(
     payload: PlanSubscribeRequest,
+    runtime: Any = Depends(_get_runtime),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
@@ -1286,6 +1307,14 @@ async def subscribe_plan(
     )
     await db.commit()
     await db.refresh(current_user)
+    await runtime.ws_manager.broadcast(
+        "plan_updated",
+        {
+            "email": current_user.email,
+            "plan": current_user.plan,
+            "billing_cycle": payload.billing_cycle,
+        },
+    )
     return UserResponse(
         id=current_user.id,
         email=current_user.email,
@@ -1454,6 +1483,15 @@ async def create_user_monitored_app(
     await db.refresh(app)
 
     snapshot = await runtime.monitoring.collect_for_app(db, app)
+    await runtime.ws_manager.broadcast(
+        "app_registered",
+        {
+            "app_id": app.id,
+            "app_name": app.name,
+            "owner_user_id": current_user.id,
+            "status": app.status,
+        },
+    )
     return {
         "application": {
             "id": app.id,
@@ -1715,6 +1753,14 @@ async def delete_user_app(
     deleted_name = app.name
     await db.delete(app)
     await db.commit()
+    await runtime.ws_manager.broadcast(
+        "app_deleted",
+        {
+            "app_id": app_id,
+            "app_name": deleted_name,
+            "owner_user_id": current_user.id,
+        },
+    )
     return {"status": "deleted", "app_name": deleted_name}
 
 
@@ -2349,6 +2395,13 @@ async def websocket_live(websocket: WebSocket) -> None:
     """WebSocket stream pushing live metrics, faults, resolutions, and escalations."""
     runtime = websocket.app.state.runtime
     await runtime.ws_manager.connect(websocket)
+    await websocket.send_json(
+        {
+            "type": "stream_ready",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "data": {"interval_seconds": runtime.settings.monitor_interval_seconds},
+        }
+    )
     try:
         while True:
             # Keep connection open and handle optional client pings
