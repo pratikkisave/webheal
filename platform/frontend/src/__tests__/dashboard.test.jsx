@@ -906,4 +906,74 @@ describe("Self-Healing Dashboard UI", () => {
       );
     });
   });
+
+  it("streams real-time metric_sample WebSocket events into OverviewPage cards and stream feed", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith("/api/apps")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify([
+              {
+                id: 1,
+                name: "rt-app",
+                health_url: "https://rt.example.com/health",
+                status: "UP",
+                availability_percent: 100.0,
+                latest_metric: { response_time_ms: 10, cpu_percent: 15, memory_percent: 30, error_rate: 0, db_connected: true },
+              },
+            ]),
+        };
+      }
+      if (u.endsWith("/api/reports/summary")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ availability_percent: 100, auto_recovery_percent: 100, auto_recovered_count: 0, total_incidents: 0, average_mttd_seconds: 0, average_mttr_seconds: 0 }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify([]) };
+    });
+
+    const liveEvent = {
+      id: "ev-1",
+      type: "metric_sample",
+      receivedAt: new Date().toISOString(),
+      data: {
+        app_id: 1,
+        app_name: "rt-app",
+        status: "DEGRADED",
+        response_time_ms: 287.4,
+        cpu_percent: 62.5,
+        memory_percent: 45.0,
+        error_rate: 0.02,
+        db_connected: true,
+        timestamp: new Date().toISOString(),
+      },
+    };
+
+    const { rerender } = render(
+      <ThemeProvider>
+        <OverviewPage liveTick={0} lastEvent={null} liveEvents={[]} />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("rt-app")).toBeInTheDocument();
+    });
+
+    rerender(
+      <ThemeProvider>
+        <OverviewPage liveTick={0} lastEvent={liveEvent} liveEvents={[liveEvent]} />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("287.4ms")).toBeInTheDocument();
+      expect(screen.getByText("Real-Time WebSocket Stream")).toBeInTheDocument();
+    });
+  });
 });

@@ -383,8 +383,16 @@ def test_notifications_and_websocket_live_stream(api_client) -> None:
     assert notif_list.status_code == 200
     assert len(notif_list.json()) >= 3
 
-    # WebSocket ping/pong
+    # WebSocket stream_ready handshake, ping/pong, and live event broadcast
     with client.websocket_connect("/ws/live") as ws:
+        ready = ws.receive_json()
+        assert ready["type"] == "stream_ready"
         ws.send_text("ping")
         pong = ws.receive_json()
         assert pong["type"] == "pong"
+
+        # Running orchestrator tick broadcasts real-time cycle_completed frame
+        tick_resp = client.post("/api/orchestrator/tick", headers=headers)
+        assert tick_resp.status_code == 200
+        cycle_evt = ws.receive_json()
+        assert cycle_evt["type"] == "cycle_completed"
