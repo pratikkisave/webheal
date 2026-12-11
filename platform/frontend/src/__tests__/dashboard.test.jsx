@@ -12,6 +12,7 @@ import UserCheckGuidePage from "../pages/UserCheckGuidePage";
 import UserMonitoringPage from "../pages/UserMonitoringPage";
 import UserPremiumPlansPage from "../pages/UserPremiumPlansPage";
 import UserReportsAlertsPage from "../pages/UserReportsAlertsPage";
+import UserSettingsPage from "../pages/UserSettingsPage";
 import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
 import AdminUsersPage from "../pages/AdminUsersPage";
 import AdvisorChatbot from "../components/AdvisorChatbot";
@@ -535,6 +536,7 @@ describe("Self-Healing Dashboard UI", () => {
     );
     expect(screen.getByText("Check Web App")).toBeInTheDocument();
     expect(screen.getByText("Buy Premium")).toBeInTheDocument();
+    expect(screen.getByText("Settings")).toBeInTheDocument();
     expect(screen.queryByText("Rules & Policies")).not.toBeInTheDocument();
     expect(screen.queryByText("Applications")).not.toBeInTheDocument();
     expect(screen.queryByText("Run MAPE-K Cycle")).not.toBeInTheDocument();
@@ -974,6 +976,90 @@ describe("Self-Healing Dashboard UI", () => {
     await waitFor(() => {
       expect(screen.getByText("287.4ms")).toBeInTheDocument();
       expect(screen.getByText("Real-Time WebSocket Stream")).toBeInTheDocument();
+    });
+  });
+
+  it("renders UserSettingsPage and updates profile & security settings", async () => {
+    localStorage.setItem(
+      "selfheal_user",
+      JSON.stringify({ email: "user@example.com", role: "viewer", full_name: "Demo User", plan: "free" })
+    );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts) => {
+      const u = String(url);
+      if (u.includes("/api/auth/me")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 2,
+              email: "user@example.com",
+              full_name: "Demo User",
+              role: "viewer",
+              plan: "free",
+              auth_provider: "local",
+              is_active: true,
+            }),
+        };
+      }
+      if (u.includes("/api/user/alerts/settings")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ email_enabled: true, notify_email: "user@example.com" }),
+        };
+      }
+      if (u.includes("/api/user/profile") && opts?.method === "PATCH") {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 2,
+              email: "user@example.com",
+              full_name: "Renamed User",
+              role: "viewer",
+              plan: "free",
+              auth_provider: "local",
+              is_active: true,
+            }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({ status: "ok" }) };
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <UserSettingsPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Display Name")).toHaveValue("Demo User");
+    });
+
+    fireEvent.change(screen.getByLabelText("Display Name"), {
+      target: { value: "Renamed User" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Profile/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining("/api/user/profile"),
+        expect.objectContaining({ method: "PATCH" })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Security & Password/i }));
+    expect(screen.getByLabelText("Current Password")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /OTP & Notifications/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/user@example.com/i)).toBeInTheDocument();
     });
   });
 });

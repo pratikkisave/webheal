@@ -30,7 +30,9 @@ const PROBE_PRESETS = [
 
 export default function UserCheckGuidePage({ addToast }) {
   const { plan } = useAuth();
-  const [url, setUrl] = useState("http://127.0.0.1:8001");
+  const [url, setUrl] = useState(
+    () => localStorage.getItem("selfheal_default_probe_url") || "http://127.0.0.1:8001"
+  );
   const [report, setReport] = useState(null);
   const [history, setHistory] = useState([]);
   const [historySearch, setHistorySearch] = useState("");

@@ -196,6 +196,27 @@ def test_auth_and_rbac_enforcement(api_client) -> None:
     assert create_resp.status_code == 403
     assert client.post("/api/alerts/test", headers=viewer_headers).status_code == 403
 
+    # User profile update & password change in Settings module
+    prof = client.patch("/api/user/profile", headers=viewer_headers, json={"full_name": "Updated Viewer"})
+    assert prof.status_code == 200
+    assert prof.json()["full_name"] == "Updated Viewer"
+
+    assert (
+        client.post(
+            "/api/user/change-password",
+            headers=viewer_headers,
+            json={"current_password": "wrong_password", "new_password": "new_viewer_pass_456"},
+        ).status_code
+        == 400
+    )
+    pwd_ok = client.post(
+        "/api/user/change-password",
+        headers=viewer_headers,
+        json={"current_password": "viewer_pass_123", "new_password": "new_viewer_pass_456"},
+    )
+    assert pwd_ok.status_code == 200 and pwd_ok.json()["status"] == "password_updated"
+    assert _login(client, "viewer@selfheal.local", "new_viewer_pass_456")
+
 
 @pytest.mark.asyncio
 async def test_knowledge_analytics_incidents_rules_and_policies(api_client) -> None:
