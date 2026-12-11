@@ -37,7 +37,7 @@ const MAPEK_STAGES = [
   },
 ];
 
-export default function OverviewPage({ liveTick, addToast }) {
+export default function OverviewPage({ liveTick, lastEvent, liveEvents = [], addToast }) {
   const [apps, setApps] = useState([]);
   const [selectedAppId, setSelectedAppId] = useState(null);
   const [metrics, setMetrics] = useState([]);
@@ -74,6 +74,43 @@ export default function OverviewPage({ liveTick, addToast }) {
     if (streamPaused && apps.length > 0) return;
     loadOverview();
   }, [liveTick, selectedAppId, sampleLimit]);
+
+  useEffect(() => {
+    if (streamPaused || !lastEvent || lastEvent.type !== "metric_sample" || !lastEvent.data) {
+      return;
+    }
+    const sample = lastEvent.data;
+    setApps((prev) =>
+      prev.map((a) =>
+        a.id === sample.app_id
+          ? {
+              ...a,
+              status: sample.status || a.status,
+              latest_metric: {
+                ...(a.latest_metric || {}),
+                response_time_ms: sample.response_time_ms,
+                cpu_percent: sample.cpu_percent,
+                memory_percent: sample.memory_percent,
+                error_rate: sample.error_rate,
+                db_connected: sample.db_connected,
+              },
+            }
+          : a
+      )
+    );
+    if (sample.app_id === selectedAppId) {
+      setMetrics((prev) => [
+        ...prev.slice(-(sampleLimit - 1)),
+        {
+          timestamp: sample.timestamp || new Date().toISOString(),
+          cpu_percent: sample.cpu_percent,
+          memory_percent: sample.memory_percent,
+          response_time_ms: sample.response_time_ms,
+          error_rate: sample.error_rate,
+        },
+      ]);
+    }
+  }, [lastEvent, selectedAppId, sampleLimit, streamPaused]);
 
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -320,6 +357,51 @@ export default function OverviewPage({ liveTick, addToast }) {
         </div>
       )}
       <TelemetryCharts samples={metrics} />
+
+      {liveEvents.length > 0 && (
+        <div className="card" style={{ marginTop: "1rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
+            <h3 style={{ margin: 0 }}>Real-Time WebSocket Stream</h3>
+            <span className="muted" style={{ fontSize: "0.76rem" }}>
+              Latest {Math.min(liveEvents.length, 8)} live events
+            </span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: "0.78rem" }}>
+            {liveEvents.slice(0, 8).map((ev) => (
+              <div
+                key={ev.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: "0.75rem",
+                  padding: "0.4rem 0.65rem",
+                  borderRadius: "6px",
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border)",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span>
+                  <strong>[{String(ev.type || "event").toUpperCase()}]</strong>{" "}
+                  {ev.data?.app_name ? `${ev.data.app_name} ` : ""}
+                  {ev.data?.response_time_ms !== undefined
+                    ? `latency=${ev.data.response_time_ms}ms status=${ev.data.status}`
+                    : ev.data?.fault_type
+                    ? `${ev.data.fault_type} (${ev.data.action || ev.data.severity || "event"})`
+                    : ev.data?.url
+                    ? `${ev.data.url} (${ev.data.health_score}/100)`
+                    : ev.data?.plan
+                    ? `${ev.data.email} -> ${ev.data.plan}`
+                    : `cycle #${ev.data?.cycles_completed ?? "-"}`}
+                </span>
+                <span className="muted">
+                  {new Date(ev.receivedAt).toLocaleTimeString([], { hour12: false })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

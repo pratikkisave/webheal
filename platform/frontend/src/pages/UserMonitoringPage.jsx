@@ -7,7 +7,7 @@ import AnimatedNumber from "../components/AnimatedNumber";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 
-export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor }) {
+export default function UserMonitoringPage({ addToast, liveTick, lastEvent, liveEvents = [], onAskAdvisor }) {
   const { plan } = useAuth();
   const [apps, setApps] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -45,6 +45,51 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
   useEffect(() => {
     load();
   }, [isPaid, liveTick, selectedId]);
+
+  useEffect(() => {
+    if (!isPaid || !lastEvent || lastEvent.type !== "metric_sample" || !lastEvent.data) {
+      return;
+    }
+    const sample = lastEvent.data;
+    const ownsApp = apps.some((a) => a.id === sample.app_id);
+    if (!ownsApp) return;
+
+    setApps((prev) =>
+      prev.map((a) =>
+        a.id === sample.app_id
+          ? {
+              ...a,
+              status: sample.status || a.status,
+              latest_metric: {
+                ...(a.latest_metric || {}),
+                response_time_ms: sample.response_time_ms,
+                cpu_percent: sample.cpu_percent,
+                memory_percent: sample.memory_percent,
+                error_rate: sample.error_rate,
+                db_connected: sample.db_connected,
+              },
+            }
+          : a
+      )
+    );
+    if (sample.app_id === selectedId) {
+      setMetrics((prev) => [
+        ...prev.slice(-39),
+        {
+          timestamp: sample.timestamp || new Date().toISOString(),
+          cpu_percent: sample.cpu_percent,
+          memory_percent: sample.memory_percent,
+          response_time_ms: sample.response_time_ms,
+          error_rate: sample.error_rate,
+        },
+      ]);
+    }
+  }, [lastEvent, isPaid, selectedId, apps]);
+
+  const myLiveEvents = useMemo(() => {
+    const ownedIds = new Set(apps.map((a) => a.id));
+    return liveEvents.filter((ev) => ev.data?.app_id && ownedIds.has(ev.data.app_id)).slice(0, 6);
+  }, [liveEvents, apps]);
 
   useEffect(() => {
     function onKey(e) {
@@ -599,6 +644,37 @@ export default function UserMonitoringPage({ addToast, liveTick, onAskAdvisor })
           </tbody>
         </table>
       </div>
+
+      {myLiveEvents.length > 0 && (
+        <div className="card" style={{ marginTop: "1rem" }}>
+          <h3 style={{ marginBottom: "0.6rem" }}>Live Monitoring Heartbeats</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: "0.78rem" }}>
+            {myLiveEvents.map((ev) => (
+              <div
+                key={ev.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  padding: "0.38rem 0.6rem",
+                  borderRadius: "6px",
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                <span>
+                  <strong>[{String(ev.type).toUpperCase()}]</strong> {ev.data?.app_name}{" "}
+                  {ev.data?.response_time_ms !== undefined
+                    ? `latency=${ev.data.response_time_ms}ms status=${ev.data.status}`
+                    : ev.data?.fault_type || ""}
+                </span>
+                <span className="muted">
+                  {new Date(ev.receivedAt).toLocaleTimeString([], { hour12: false })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
