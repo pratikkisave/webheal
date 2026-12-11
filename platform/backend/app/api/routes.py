@@ -1224,7 +1224,7 @@ async def onboard_application_via_url(
         {
             "app_id": app.id,
             "app_name": app.name,
-            "owner_user_id": current_user.id,
+            "owner_user_id": getattr(app, "owner_user_id", None),
             "status": app.status,
         },
     )
