@@ -59,6 +59,15 @@ export function AuthProvider({ children }) {
     });
   }
 
+  function updateUserProfile(fields) {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...fields };
+      localStorage.setItem("selfheal_user", JSON.stringify(updated));
+      return updated;
+    });
+  }
+
   function logout() {
     localStorage.removeItem("selfheal_token");
     localStorage.removeItem("selfheal_user");
@@ -74,6 +83,7 @@ export function AuthProvider({ children }) {
         login,
         loginWithGoogle,
         updatePlan,
+        updateUserProfile,
         logout,
       }}
     >

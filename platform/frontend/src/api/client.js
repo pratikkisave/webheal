@@ -147,6 +147,18 @@ export const api = {
   getUserPostmortem: (incidentId) => request(`/api/user/postmortems/${incidentId}`),
   getPublicStatus: (slug) => request(`/api/public/status/${slug}`),
 
+  getMe: () => request("/api/auth/me"),
+  updateUserProfile: (full_name) =>
+    request("/api/user/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ full_name }),
+    }),
+  changeUserPassword: (current_password, new_password) =>
+    request("/api/user/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
   getAdminUsers: () => request("/api/admin/users"),
   getAdminUrlChecks: () => request("/api/admin/url-checks"),
 

@@ -17,6 +17,7 @@ import UserCheckGuidePage from "./pages/UserCheckGuidePage";
 import UserMonitoringPage from "./pages/UserMonitoringPage";
 import UserPremiumPlansPage from "./pages/UserPremiumPlansPage";
 import UserReportsAlertsPage from "./pages/UserReportsAlertsPage";
+import UserSettingsPage from "./pages/UserSettingsPage";
 
 function ProtectedApp() {
   const { user, isAdmin } = useAuth();
@@ -172,6 +173,7 @@ function ProtectedApp() {
                 element={<UserReportsAlertsPage addToast={addToast} liveTick={liveTick} />}
               />
               <Route path="upgrade" element={<UserPremiumPlansPage addToast={addToast} />} />
+              <Route path="settings" element={<UserSettingsPage addToast={addToast} />} />
             </>
           )}
         </Route>
