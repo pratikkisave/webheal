@@ -87,6 +87,24 @@ class MAPEKOrchestrator:
 
         # M — Monitor
         snapshot = await self.monitoring.collect_for_app(session, app)
+        await self._emit(
+            "metric_sample",
+            {
+                "app_id": app.id,
+                "owner_user_id": getattr(app, "owner_user_id", None),
+                "app_name": app.name,
+                "status": app.status,
+                "health_ok": snapshot.health_ok,
+                "status_code": snapshot.status_code,
+                "response_time_ms": round(snapshot.response_time_ms, 2),
+                "cpu_percent": round(snapshot.cpu_percent, 2),
+                "memory_percent": round(snapshot.memory_percent, 2),
+                "error_rate": round(snapshot.error_rate, 4),
+                "db_connected": snapshot.db_connected,
+                "maintenance_mode": bool(getattr(app, "maintenance_mode", False)),
+                "timestamp": snapshot.timestamp.isoformat(),
+            },
+        )
 
         if getattr(app, "maintenance_mode", False):
             result["incident_status"] = "MAINTENANCE_MODE"
@@ -286,6 +304,13 @@ class MAPEKOrchestrator:
             logger.exception("Orchestrator cycle-level exception: %s", exc)
         finally:
             self.cycles_completed += 1
+            await self._emit(
+                "cycle_completed",
+                {
+                    "cycles_completed": self.cycles_completed,
+                    "apps_checked": len(results),
+                },
+            )
         return results
 
     async def _loop(self) -> None:
