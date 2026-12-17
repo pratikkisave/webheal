@@ -2236,6 +2236,83 @@ async def get_public_status_badge(slug: str, db: AsyncSession = Depends(get_db))
     return Response(content=svg, media_type="image/svg+xml")
 
 
+@router.post("/api/public/probe")
+async def public_probe_web_url(
+    payload: UrlProbeRequest,
+    runtime: Any = Depends(_get_runtime),
+) -> dict[str, Any]:
+    """Run an immediate live web application health probe from the HEALX AI dashboard."""
+    try:
+        report = await url_inspector.inspect_url(payload.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await runtime.ws_manager.broadcast(
+        "url_checked",
+        {
+            "user_email": "guest@healx.ai",
+            "url": report.discovered_health_url,
+            "status": report.status,
+            "health_score": report.health_score,
+            "response_time_ms": report.response_time_ms,
+        },
+    )
+    return report.model_dump(mode="json")
+
+
+@router.get("/api/public/overview")
+async def public_overview(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Return aggregate non-sensitive telemetry and SLA overview for the HEALX AI landing dashboard."""
+    summary = await analytics.summary_report(db)
+    apps = (
+        await db.execute(select(Application).where(Application.is_active.is_(True)).order_by(Application.id))
+    ).scalars().all()
+    app_cards: list[dict[str, Any]] = []
+    first_metrics: list[dict[str, Any]] = []
+    for idx, app in enumerate(apps):
+        samples = (
+            await db.execute(
+                select(MetricSample)
+                .where(MetricSample.app_id == app.id)
+                .order_by(desc(MetricSample.timestamp))
+                .limit(40)
+            )
+        ).scalars().all()
+        avail = (
+            round((sum(1 for s in samples if s.health_ok) / len(samples)) * 100.0, 2)
+            if samples
+            else 100.0
+        )
+        latest = samples[0] if samples else None
+        app_cards.append(
+            {
+                "id": app.id,
+                "name": app.name,
+                "health_url": app.health_url,
+                "status": app.status,
+                "availability_percent": avail,
+                "latest_metric": {
+                    "response_time_ms": round(latest.response_time_ms, 2) if latest else 0.0,
+                    "cpu_percent": round(latest.cpu_percent, 2) if latest else 0.0,
+                    "memory_percent": round(latest.memory_percent, 2) if latest else 0.0,
+                    "error_rate": round(latest.error_rate, 4) if latest else 0.0,
+                    "db_connected": latest.db_connected if latest else True,
+                },
+            }
+        )
+        if idx == 0 and samples:
+            first_metrics = [
+                {
+                    "timestamp": s.timestamp.isoformat(),
+                    "cpu_percent": round(s.cpu_percent, 2),
+                    "memory_percent": round(s.memory_percent, 2),
+                    "response_time_ms": round(s.response_time_ms, 2),
+                    "error_rate": round(s.error_rate, 4),
+                }
+                for s in reversed(samples)
+            ]
+    return {"summary": summary, "apps": app_cards, "metrics": first_metrics}
+
+
 # ---------- Admin Users & Subscription History Analytics ----------
 
 

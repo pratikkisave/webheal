@@ -104,7 +104,11 @@ export const api = {
     }),
 
   probeUrl: (url) =>
-    request("/api/probe/url", { method: "POST", body: JSON.stringify({ url }) }),
+    request(getToken() ? "/api/probe/url" : "/api/public/probe", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
+  getPublicOverview: () => request("/api/public/overview"),
   onboardUrl: (payload) =>
     request("/api/apps/onboard-url", { method: "POST", body: JSON.stringify(payload) }),
 

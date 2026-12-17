@@ -82,7 +82,7 @@ const ADMIN_NAV_ITEMS = [
   { to: "/incidents", label: "Incidents", icon: "incidents" },
 ];
 
-export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
+export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor, onOpenAuth }) {
   const { user, isAdmin, plan, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
@@ -90,6 +90,11 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
   const [clock, setClock] = useState(() => new Date().toLocaleTimeString([], { hour12: false }));
 
   const isPaidUser = plan === "pro" || plan === "enterprise";
+  const guestNavItems = [
+    { to: "/", label: "Check Web App", icon: "probe", end: true },
+    { to: "/overview", label: "Live Overview", icon: "overview" },
+    { to: "/upgrade", label: "Buy Premium", icon: "plan" },
+  ];
   const userNavItems = isPaidUser
     ? [
         { to: "/", label: "Check Web App", icon: "probe", end: true },
@@ -103,7 +108,7 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
         { to: "/upgrade", label: "Buy Premium", icon: "plan" },
         { to: "/settings", label: "Settings", icon: "settings" },
       ];
-  const navItems = isAdmin ? ADMIN_NAV_ITEMS : userNavItems;
+  const navItems = !user ? guestNavItems : isAdmin ? ADMIN_NAV_ITEMS : userNavItems;
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -133,9 +138,9 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
             title={wsConnected ? "Live WebSocket connected" : "Reconnecting WebSocket"}
           />
           <div>
-            <div>{isAdmin ? "SELF-HEALING OPS" : "WEB HEALTH CHECK"}</div>
+            <div>HEALX AI</div>
             <div className="muted" style={{ fontSize: "0.68rem", fontWeight: 500, letterSpacing: "0.05em" }}>
-              {isAdmin ? "ENTERPRISE SRE CONTROL" : "AUTONOMOUS RECOVERY"}
+              {isAdmin ? "ENTERPRISE SRE CONTROL" : "AUTONOMOUS SELF-HEALING"}
             </div>
           </div>
         </div>
@@ -154,15 +159,17 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
           ))}
         </nav>
 
-        <div className="card" style={{ padding: "0.85rem" }}>
-          <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>{user?.full_name}</div>
-          <div className="muted" style={{ fontSize: "0.74rem", marginBottom: "0.5rem", wordBreak: "break-all" }}>
-            {user?.email}
+        {user && (
+          <div className="card" style={{ padding: "0.85rem" }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>{user?.full_name}</div>
+            <div className="muted" style={{ fontSize: "0.74rem", marginBottom: "0.5rem", wordBreak: "break-all" }}>
+              {user?.email}
+            </div>
+            <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+              <StatusBadge value={isAdmin ? user?.role : `PLAN: ${plan}`} />
+            </div>
           </div>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-            <StatusBadge value={isAdmin ? user?.role : `PLAN: ${plan}`} />
-          </div>
-        </div>
+        )}
       </aside>
 
       <div className="main-area">
@@ -174,7 +181,11 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
                 style={{ width: "7px", height: "7px", opacity: wsConnected ? 1 : 0.4 }}
               />
               <span>
-                {isAdmin
+                {!user
+                  ? wsConnected
+                    ? "HEALX AI LIVE"
+                    : "HEALX AI"
+                  : isAdmin
                   ? wsConnected
                     ? "MAPE-K LIVE"
                     : "POLLING"
@@ -204,9 +215,17 @@ export default function Layout({ wsConnected, onRefreshTick, onOpenAdvisor }) {
             <button type="button" className="btn btn-sm" onClick={toggleTheme}>
               {theme === "dark" ? "Light Mode" : "Dark Mode"}
             </button>
-            <button type="button" className="btn btn-sm btn-danger" onClick={logout}>
-              Logout
-            </button>
+            {user ? (
+              <button type="button" className="btn btn-sm btn-danger" onClick={logout}>
+                Logout
+              </button>
+            ) : (
+              onOpenAuth && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenAuth}>
+                  Sign In / Admin
+                </button>
+              )
+            )}
           </div>
         </header>
 

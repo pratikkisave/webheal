@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
 import AnimatedNumber from "../components/AnimatedNumber";
+import MaskedHeading from "../components/MaskedHeading";
 import StatusBadge from "../components/StatusBadge";
 
 const MAPEK_STAGES = [
@@ -37,7 +38,13 @@ const MAPEK_STAGES = [
   },
 ];
 
-export default function OverviewPage({ liveTick, lastEvent, liveEvents = [], addToast }) {
+export default function OverviewPage({
+  liveTick,
+  lastEvent,
+  liveEvents = [],
+  addToast,
+  publicMode = false,
+}) {
   const [apps, setApps] = useState([]);
   const [selectedAppId, setSelectedAppId] = useState(null);
   const [metrics, setMetrics] = useState([]);
@@ -51,6 +58,17 @@ export default function OverviewPage({ liveTick, lastEvent, liveEvents = [], add
 
   async function loadOverview() {
     try {
+      if (publicMode) {
+        const pub = await api.getPublicOverview();
+        setApps(pub.apps || []);
+        setSummary(pub.summary || null);
+        if (!selectedAppId && pub.apps?.[0]?.id) {
+          setSelectedAppId(pub.apps[0].id);
+        }
+        setMetrics(pub.metrics || []);
+        setError("");
+        return;
+      }
       const [appList, report] = await Promise.all([
         api.getApps(),
         api.getReportsSummary(),
@@ -131,6 +149,29 @@ export default function OverviewPage({ liveTick, lastEvent, liveEvents = [], add
 
   return (
     <div>
+      <section className="healx-hero" aria-label="HEALX AI hero banner">
+        <div className="healx-hero-top">
+          <span className="badge">HEALX AI • ENTERPRISE SRE COMMAND CENTER</span>
+        </div>
+        <MaskedHeading
+          text="HEALX AI"
+          tag="h2"
+          mediaType="image"
+          src="/healx-mesh.svg"
+          fillScale={1.3}
+          parallax={34}
+          reveal="scale"
+          trigger="mount"
+          spotlight
+          spotlightRadius={180}
+          outline
+          outlineWidth={1.2}
+          align="left"
+          textScale={0.12}
+          className="healx-hero-title"
+        />
+      </section>
+
       <div className="page-header">
         <div>
           <h1>Platform Overview</h1>

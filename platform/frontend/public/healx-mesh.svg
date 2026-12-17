@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="g1" cx="30%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="38%" stop-color="#a1a1aa"/>
+      <stop offset="75%" stop-color="#27272a"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="78%" cy="62%" r="52%">
+      <stop offset="0%" stop-color="#f4f4f5" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#71717a" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="400" fill="url(#g1)"/>
+  <rect width="1200" height="400" fill="url(#g2)"/>
+  <rect width="1200" height="400" fill="url(#grid)"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.38" stroke-width="2">
+    <path d="M-40 260 C 160 120, 340 340, 560 190 C 780 40, 960 310, 1240 150"/>
+    <path d="M-40 295 C 180 155, 360 365, 580 220 C 800 75, 980 335, 1240 185" stroke-opacity="0.22"/>
+    <path d="M-40 125 C 220 265, 420 55, 680 215 C 900 340, 1060 95, 1240 210" stroke-opacity="0.28"/>
+  </g>
+</svg>

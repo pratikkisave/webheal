@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import AdvisorChatbot from "./components/AdvisorChatbot";
@@ -27,6 +28,7 @@ function ProtectedApp() {
   const [liveEvents, setLiveEvents] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [advisorPrompt, setAdvisorPrompt] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const openAdvisorForIncident = useCallback((inc) => {
     setAdvisorPrompt({
@@ -91,16 +93,16 @@ function ProtectedApp() {
     [addToast]
   );
 
-  const { connected } = useLiveWebSocket(Boolean(user), handleWsMessage);
+  const { connected } = useLiveWebSocket(true, handleWsMessage);
 
   // Automatic real-time polling fallback whenever WebSocket is disconnected
   useEffect(() => {
-    if (!user || connected) return undefined;
+    if (connected) return undefined;
     const id = setInterval(() => {
       setLiveTick((n) => n + 1);
     }, 4000);
     return () => clearInterval(id);
-  }, [user, connected]);
+  }, [connected]);
 
   async function handleManualTick() {
     try {
@@ -116,22 +118,16 @@ function ProtectedApp() {
     <>
       <Routes>
         <Route path="/status/:slug" element={<PublicStatusPage />} />
-        <Route
-          path="/login"
-          element={user ? <Navigate to="/" replace /> : <LoginPage addToast={addToast} />}
-        />
+        <Route path="/login" element={<Navigate to="/" replace />} />
         <Route
           path="/"
           element={
-            user ? (
-              <Layout
-                wsConnected={connected}
-                onRefreshTick={handleManualTick}
-                onOpenAdvisor={openAdvisorGeneral}
-              />
-            ) : (
-              <Navigate to="/login" replace />
-            )
+            <Layout
+              wsConnected={connected}
+              onRefreshTick={handleManualTick}
+              onOpenAdvisor={user ? openAdvisorGeneral : undefined}
+              onOpenAuth={() => setAuthModalOpen(true)}
+            />
           }
         >
           {isAdmin ? (
@@ -153,6 +149,23 @@ function ProtectedApp() {
                 path="incidents"
                 element={<IncidentsPage liveTick={liveTick} onAskAdvisor={openAdvisorForIncident} />}
               />
+            </>
+          ) : !user ? (
+            <>
+              <Route index element={<UserCheckGuidePage addToast={addToast} />} />
+              <Route
+                path="overview"
+                element={
+                  <OverviewPage
+                    publicMode
+                    liveTick={liveTick}
+                    lastEvent={lastEvent}
+                    liveEvents={liveEvents}
+                    addToast={addToast}
+                  />
+                }
+              />
+              <Route path="upgrade" element={<UserPremiumPlansPage addToast={addToast} />} />
             </>
           ) : (
             <>
@@ -180,6 +193,25 @@ function ProtectedApp() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {authModalOpen &&
+        !user &&
+        createPortal(
+          <div
+            className="google-chooser-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Account sign in"
+            onClick={() => setAuthModalOpen(false)}
+          >
+            <LoginPage
+              embedded
+              addToast={addToast}
+              onClose={() => setAuthModalOpen(false)}
+              onSuccess={() => setAuthModalOpen(false)}
+            />
+          </div>,
+          document.body
+        )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       {user && (
         <AdvisorChatbot

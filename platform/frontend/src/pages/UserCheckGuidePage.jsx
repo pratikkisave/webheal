@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import AnimatedNumber from "../components/AnimatedNumber";
+import MaskedHeading from "../components/MaskedHeading";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 
@@ -29,7 +30,7 @@ const PROBE_PRESETS = [
 ];
 
 export default function UserCheckGuidePage({ addToast }) {
-  const { plan } = useAuth();
+  const { user, plan } = useAuth();
   const [url, setUrl] = useState(
     () => localStorage.getItem("selfheal_default_probe_url") || "http://127.0.0.1:8001"
   );
@@ -41,6 +42,7 @@ export default function UserCheckGuidePage({ addToast }) {
   const [copiedReport, setCopiedReport] = useState(false);
 
   async function loadHistory() {
+    if (!user) return;
     try {
       const rows = await api.getUserUrlChecks();
       setHistory(Array.isArray(rows) ? rows : []);
@@ -51,7 +53,7 @@ export default function UserCheckGuidePage({ addToast }) {
 
   useEffect(() => {
     loadHistory();
-  }, []);
+  }, [user]);
 
   async function runCheck(targetUrl) {
     setLoading(true);
@@ -111,16 +113,42 @@ export default function UserCheckGuidePage({ addToast }) {
 
   return (
     <div>
+      <section className="healx-hero" aria-label="HEALX AI hero banner">
+        <div className="healx-hero-top">
+          <span className="badge">AUTONOMOUS FAILURE RECOVERY • MAPE-K</span>
+          <Link to="/upgrade" className="btn btn-primary btn-sm">
+            {plan === "free" ? "Upgrade to Premium Monitoring →" : `Active Plan: ${plan.toUpperCase()}`}
+          </Link>
+        </div>
+        <MaskedHeading
+          text="HEALX AI"
+          tag="h1"
+          mediaType="image"
+          src="/healx-mesh.svg"
+          fillScale={1.3}
+          parallax={34}
+          reveal="scale"
+          trigger="mount"
+          spotlight
+          spotlightRadius={180}
+          outline
+          outlineWidth={1.2}
+          align="left"
+          textScale={0.13}
+          className="healx-hero-title"
+        />
+        <p className="muted" style={{ margin: "0.4rem 0 0" }}>
+          Continuous health monitoring, AI root-cause diagnosis, and automatic recovery for enterprise web applications
+        </p>
+      </section>
+
       <div className="page-header">
         <div>
-          <h1>How to Check Your Web Application</h1>
+          <h2 style={{ margin: 0, fontSize: "1.2rem" }}>How to Check Your Web Application</h2>
           <div className="muted">
             Enterprise 5-stage diagnostic probe for uptime, SSL, DNS, endpoint latency, and recovery readiness
           </div>
         </div>
-        <Link to="/upgrade" className="btn btn-primary">
-          {plan === "free" ? "Upgrade to Premium Monitoring →" : `Active Plan: ${plan.toUpperCase()}`}
-        </Link>
       </div>
 
       <div className="grid-cards" style={{ marginBottom: "1.35rem" }}>

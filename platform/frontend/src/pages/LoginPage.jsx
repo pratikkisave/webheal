@@ -43,7 +43,7 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginPage({ addToast }) {
+export default function LoginPage({ addToast, embedded = false, onClose, onSuccess }) {
   const { login, loginWithGoogle } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -192,7 +192,7 @@ export default function LoginPage({ addToast }) {
       setDeviceAccounts(saveDeviceGoogleAccount(res.email, res.full_name));
       setShowGoogleChooser(false);
       addToast?.("Signed In", `Signed in as ${res.email}`, "success");
-      navigate("/");
+      onSuccess ? onSuccess() : navigate("/");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -210,7 +210,7 @@ export default function LoginPage({ addToast }) {
         addToast?.("Account Created", "Signing into User Portal...", "success");
       }
       await login(email, password, portal);
-      navigate("/");
+      onSuccess ? onSuccess() : navigate("/");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -225,9 +225,8 @@ export default function LoginPage({ addToast }) {
 
   const isUser = portal === "user";
 
-  return (
-    <div className="login-shell">
-      <div className="card login-card">
+  const cardContent = (
+      <div className="card login-card" onClick={(e) => e.stopPropagation()}>
         <div
           style={{
             display: "flex",
@@ -238,11 +237,18 @@ export default function LoginPage({ addToast }) {
         >
           <div className="brand" style={{ padding: 0 }}>
             <span className="brand-dot is-live" />
-            <span>SELF-HEALING PLATFORM</span>
+            <span>HEALX AI</span>
           </div>
-          <button type="button" className="btn btn-sm" onClick={toggleTheme}>
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
+          <div style={{ display: "flex", gap: "0.4rem" }}>
+            <button type="button" className="btn btn-sm" onClick={toggleTheme}>
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
+            {onClose && (
+              <button type="button" className="btn btn-sm" onClick={onClose}>
+                Close
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="segmented-tabs" role="tablist" aria-label="Portal selection">
