@@ -2262,7 +2262,7 @@ async def public_probe_web_url(
 @router.get("/api/public/overview")
 async def public_overview(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Return aggregate non-sensitive telemetry and SLA overview for the HEALX AI landing dashboard."""
-    summary = await analytics.summary_report(db)
+    summary = await analytics.compute_summary(db)
     apps = (
         await db.execute(select(Application).where(Application.is_active.is_(True)).order_by(Application.id))
     ).scalars().all()
