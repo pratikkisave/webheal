@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
 import MaskedHeading from "../components/MaskedHeading";
 import StatusBadge from "../components/StatusBadge";
@@ -211,7 +212,13 @@ export default function OverviewPage({
         </div>
       )}
 
-      <div className="grid-cards">
+      <AnimatedContent
+        className="grid-cards"
+        distance={50}
+        duration={0.7}
+        stagger={0.08}
+        trigger="mount"
+      >
         <div className="card">
           <div className="muted">Global Availability</div>
           <div className="kpi-value">
@@ -242,7 +249,7 @@ export default function OverviewPage({
           </div>
           <div className="muted">Mean Time To Recover</div>
         </div>
-      </div>
+      </AnimatedContent>
 
       <div className="card" style={{ marginBottom: "1.25rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>

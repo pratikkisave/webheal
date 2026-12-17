@@ -17,6 +17,7 @@ import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
 import AdminUsersPage from "../pages/AdminUsersPage";
 import AdvisorChatbot from "../components/AdvisorChatbot";
 import Layout from "../components/Layout";
+import AnimatedContent from "../components/AnimatedContent";
 import MaskedHeading from "../components/MaskedHeading";
 import SmoothCursor from "../components/SmoothCursor";
 
@@ -1097,5 +1098,17 @@ describe("Self-Healing Dashboard UI", () => {
     expect(container.querySelector(".masked-heading")).toBeInTheDocument();
     expect(container.querySelector(".masked-heading__outline")).toBeInTheDocument();
     expect(container.querySelector(".masked-heading__spot--tone")).toBeInTheDocument();
+  });
+
+  it("renders AnimatedContent component with GSAP stagger on mount and scroll", () => {
+    const onDone = vi.fn();
+    render(
+      <AnimatedContent distance={60} stagger={0.08} trigger="mount" onComplete={onDone}>
+        <h2>HEALX AI</h2>
+        <p>Every child animates in turn.</p>
+      </AnimatedContent>
+    );
+    expect(screen.getByText("HEALX AI")).toBeInTheDocument();
+    expect(screen.getByText("Every child animates in turn.")).toBeInTheDocument();
   });
 });

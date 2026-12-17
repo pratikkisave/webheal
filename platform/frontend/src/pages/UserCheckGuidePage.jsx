@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
 import MaskedHeading from "../components/MaskedHeading";
 import StatusBadge from "../components/StatusBadge";
@@ -151,7 +152,15 @@ export default function UserCheckGuidePage({ addToast }) {
         </div>
       </div>
 
-      <div className="grid-cards" style={{ marginBottom: "1.35rem" }}>
+      <AnimatedContent
+        className="grid-cards"
+        distance={56}
+        duration={0.75}
+        stagger={0.09}
+        blur={4}
+        trigger="mount"
+        style={{ marginBottom: "1.35rem" }}
+      >
         {HOW_IT_WORKS.map((item) => (
           <div key={item.step} className="card">
             <div className="muted" style={{ fontWeight: 700, letterSpacing: "0.08em" }}>
@@ -161,7 +170,7 @@ export default function UserCheckGuidePage({ addToast }) {
             <p className="muted" style={{ margin: 0 }}>{item.desc}</p>
           </div>
         ))}
-      </div>
+      </AnimatedContent>
 
       <div className="card" style={{ marginBottom: "1.25rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>

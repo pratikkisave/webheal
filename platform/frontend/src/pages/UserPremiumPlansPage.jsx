@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 
@@ -90,7 +91,15 @@ export default function UserPremiumPlansPage({ addToast }) {
         </button>
       </div>
 
-      <div className="grid-cards" style={{ alignItems: "stretch" }}>
+      <AnimatedContent
+        className="grid-cards"
+        distance={56}
+        duration={0.75}
+        stagger={0.09}
+        scale={0.97}
+        trigger="mount"
+        style={{ alignItems: "stretch" }}
+      >
         {plans.map((p) => {
           const price = billing === "annual" ? p.annual_price : p.monthly_price;
           const isCurrent = plan === p.id;
@@ -137,7 +146,7 @@ export default function UserPremiumPlansPage({ addToast }) {
             </div>
           );
         })}
-      </div>
+      </AnimatedContent>
 
       {checkoutPlan && (
         <div className="card" style={{ marginTop: "1.25rem", marginBottom: "1.25rem", borderColor: "var(--text-primary)" }}>
