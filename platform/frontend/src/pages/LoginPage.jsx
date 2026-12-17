@@ -530,6 +530,9 @@ export default function LoginPage({ addToast, embedded = false, onClose, onSucce
           </>
         )}
       </div>
-    </div>
   );
+
+  if (embedded) return cardContent;
+
+  return <div className="login-shell">{cardContent}</div>;
 }

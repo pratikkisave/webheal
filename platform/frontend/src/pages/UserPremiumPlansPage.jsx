@@ -5,7 +5,7 @@ import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 
 export default function UserPremiumPlansPage({ addToast }) {
-  const { plan, updatePlan } = useAuth();
+  const { user, plan, updatePlan } = useAuth();
   const [plans, setPlans] = useState([]);
   const [billingHistory, setBillingHistory] = useState([]);
   const [billing, setBilling] = useState("monthly");
@@ -16,7 +16,7 @@ export default function UserPremiumPlansPage({ addToast }) {
     try {
       const [planList, billData] = await Promise.all([
         api.getPlans(),
-        api.getUserBilling(),
+        user ? api.getUserBilling() : Promise.resolve({ history: [] }),
       ]);
       setPlans(planList);
       setBillingHistory(billData?.history || []);
@@ -27,10 +27,14 @@ export default function UserPremiumPlansPage({ addToast }) {
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [user]);
 
   async function handleConfirmPurchase() {
     if (!checkoutPlan) return;
+    if (!user) {
+      addToast?.("Sign In Required", "Click 'Sign In / Admin' in the topbar to activate a paid subscription.", "info");
+      return;
+    }
     setSubmitting(true);
     try {
       const updated = await api.subscribePlan(checkoutPlan.id, billing);
