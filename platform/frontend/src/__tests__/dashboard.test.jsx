@@ -17,6 +17,7 @@ import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
 import AdminUsersPage from "../pages/AdminUsersPage";
 import AdvisorChatbot from "../components/AdvisorChatbot";
 import Layout from "../components/Layout";
+import SmoothCursor from "../components/SmoothCursor";
 
 vi.mock("react-chartjs-2", () => ({
   Line: () => <div data-testid="mock-line-chart" />,
@@ -1061,5 +1062,16 @@ describe("Self-Healing Dashboard UI", () => {
     await waitFor(() => {
       expect(screen.getByText(/user@example.com/i)).toBeInTheDocument();
     });
+  });
+
+  it("renders SmoothCursor overlay non-interactively across dashboard themes", () => {
+    render(
+      <ThemeProvider>
+        <SmoothCursor />
+      </ThemeProvider>
+    );
+    const canvas = screen.getByTestId("smooth-cursor-canvas");
+    expect(canvas).toBeInTheDocument();
+    expect(canvas).toHaveStyle({ pointerEvents: "none", position: "fixed" });
   });
 });

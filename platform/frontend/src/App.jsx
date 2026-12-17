@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import AdvisorChatbot from "./components/AdvisorChatbot";
 import Layout from "./components/Layout";
+import SmoothCursor from "./components/SmoothCursor";
 import ToastContainer from "./components/ToastContainer";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { useLiveWebSocket } from "./hooks/useLiveWebSocket";
@@ -194,6 +195,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <SmoothCursor />
         <BrowserRouter>
           <ProtectedApp />
         </BrowserRouter>
