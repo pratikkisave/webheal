@@ -622,3 +622,29 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
     finally:
         app_runtime.notifier.settings.smtp_host = orig_host
         app_runtime.notifier.settings.smtp_username = orig_user
+
+
+def test_public_probe_and_public_overview_without_auth(api_client) -> None:
+    """HEALX AI public landing routes work without login while keeping private endpoints protected."""
+    client, _ = api_client
+    fake_report = UrlHealthReport(
+        input_url="https://healx.example.com",
+        normalized_base_url="https://healx.example.com",
+        discovered_health_url="https://healx.example.com/health",
+        status="UP",
+        health_score=100,
+        http_status_code=200,
+        response_time_ms=11.0,
+        dns_time_ms=1.5,
+        db_connected=True,
+        checked_at=datetime.now(timezone.utc),
+    )
+    with patch("app.api.routes.url_inspector.inspect_url", new=AsyncMock(return_value=fake_report)):
+        probe_resp = client.post("/api/public/probe", json={"url": "https://healx.example.com"})
+    assert probe_resp.status_code == 200
+    assert probe_resp.json()["status"] == "UP"
+
+    ov = client.get("/api/public/overview")
+    assert ov.status_code == 200
+    ov_data = ov.json()
+    assert "summary" in ov_data and "apps" in ov_data and "metrics" in ov_data

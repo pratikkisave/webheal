@@ -17,6 +17,7 @@ import AdminUrlChecksPage from "../pages/AdminUrlChecksPage";
 import AdminUsersPage from "../pages/AdminUsersPage";
 import AdvisorChatbot from "../components/AdvisorChatbot";
 import Layout from "../components/Layout";
+import MaskedHeading from "../components/MaskedHeading";
 import SmoothCursor from "../components/SmoothCursor";
 
 vi.mock("react-chartjs-2", () => ({
@@ -1073,5 +1074,28 @@ describe("Self-Healing Dashboard UI", () => {
     const canvas = screen.getByTestId("smooth-cursor-canvas");
     expect(canvas).toBeInTheDocument();
     expect(canvas).toHaveStyle({ pointerEvents: "none", position: "fixed" });
+  });
+
+  it("renders HEALX AI MaskedHeading directly on dashboard without auth page gate", () => {
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <UserCheckGuidePage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByRole("region", { name: /HEALX AI hero banner/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/H\s*E\s*A\s*L\s*X\s*A\s*I/i);
+  });
+
+  it("renders standalone MaskedHeading component with spotlight and outline", () => {
+    const { container } = render(
+      <MaskedHeading text="HEALX AI" spotlight outline reveal="none" trigger="mount" />
+    );
+    expect(container.querySelector(".masked-heading")).toBeInTheDocument();
+    expect(container.querySelector(".masked-heading__outline")).toBeInTheDocument();
+    expect(container.querySelector(".masked-heading__spot--tone")).toBeInTheDocument();
   });
 });
