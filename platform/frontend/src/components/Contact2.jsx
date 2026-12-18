@@ -55,20 +55,37 @@ export default function Contact2({ addToast }) {
   const [topic, setTopic] = useState("Enterprise Self-Healing");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const record = {
-      id: `HX-${Date.now().toString().slice(-6)}`,
-      name: name.trim(),
-      email: email.trim(),
-      topic,
-      message: message.trim(),
-      submittedAt: new Date().toISOString(),
-    };
-    setSubmitted(record);
-    addToast?.("Inquiry Sent", `HEALX AI ticket ${record.id} logged for ${record.email}`, "success");
-    setMessage("");
+    setError("");
+    setBusy(true);
+    try {
+      const saved = await api.submitContact({
+        name: name.trim(),
+        email: email.trim(),
+        topic,
+        message: message.trim(),
+      });
+      const record = {
+        id: saved?.ticket_code || `HX-${Date.now().toString().slice(-6)}`,
+        name: saved?.name || name.trim(),
+        email: saved?.email || email.trim(),
+        topic: saved?.topic || topic,
+        message: saved?.message || message.trim(),
+        submittedAt: saved?.created_at || new Date().toISOString(),
+      };
+      setSubmitted(record);
+      addToast?.("Inquiry Sent", `HEALX AI ticket ${record.id} logged for ${record.email}`, "success");
+      setMessage("");
+    } catch (err) {
+      setError(err.message || "Unable to submit inquiry.");
+      addToast?.("Submission Error", err.message, "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -212,10 +229,10 @@ export default function Contact2({ addToast }) {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
               <span className="muted" style={{ fontSize: "0.78rem" }}>
-                Direct routing to HEALX AI SRE engineering desk
+                {error || "Direct routing to HEALX AI SRE engineering desk"}
               </span>
-              <button type="submit" className="btn btn-primary">
-                Send Message →
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? "Sending..." : "Send Message →"}
               </button>
             </div>
           </form>

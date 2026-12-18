@@ -13,11 +13,13 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import PlainTextResponse
+from prometheus_client import Counter
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import hash_password, verify_password
 from app.modules.advisor.chatbot import TroubleshootingAdvisor
 from app.modules.alerts.notifier import ensure_alert_settings
@@ -41,6 +43,7 @@ from app.modules.knowledge.models import (
     AlertSettings,
     AppDeleteOtp,
     Application,
+    ContactInquiry,
     Incident,
     MetricSample,
     NotificationRecord,
@@ -58,6 +61,21 @@ from app.modules.recovery.policy import ensure_default_policies
 from app.modules.url_probe.inspector import WebUrlHealthInspector
 
 router = APIRouter()
+
+URL_PROBES_TOTAL = Counter(
+    "healx_url_probes_total",
+    "Total pre-flight web URL probes executed",
+    ["mode", "status"],
+)
+DELETE_OTPS_TOTAL = Counter(
+    "healx_delete_otps_total",
+    "Total deletion OTP challenges issued",
+)
+CONTACT_INQUIRIES_TOTAL = Counter(
+    "healx_contact_inquiries_total",
+    "Total Contact 2 support inquiries persisted",
+    ["topic"],
+)
 analytics = KnowledgeAnalytics()
 url_inspector = WebUrlHealthInspector()
 premium_suite = PremiumAgentSuite()
@@ -200,7 +218,7 @@ def _get_runtime(request: Request) -> Any:
 # ---------- Auth Routes ----------
 
 
-@router.post("/api/auth/register", response_model=UserResponse, status_code=201)
+@router.post("/api/auth/register", response_model=UserResponse, status_code=201, tags=["Auth"])
 async def register(
     payload: RegisterRequest, db: AsyncSession = Depends(get_db)
 ) -> UserResponse:
@@ -232,7 +250,7 @@ async def register(
     )
 
 
-@router.post("/api/auth/login", response_model=TokenResponse)
+@router.post("/api/auth/login", response_model=TokenResponse, tags=["Auth"])
 async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> TokenResponse:
     """Authenticate credentials and issue a JWT bearer token."""
     user = await authenticate_user(db, payload.email, payload.password)
@@ -408,7 +426,7 @@ async def google_sign_in(
     )
 
 
-@router.get("/api/auth/me", response_model=UserResponse)
+@router.get("/api/auth/me", response_model=UserResponse, tags=["Auth"])
 async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
     """Return the authenticated user's profile."""
     return UserResponse(
@@ -422,7 +440,7 @@ async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
     )
 
 
-@router.get("/api/user/profile", response_model=UserResponse)
+@router.get("/api/user/profile", response_model=UserResponse, tags=["User Workspace"])
 async def get_user_profile(
     current_user: User = Depends(get_user_workspace_account),
 ) -> UserResponse:
@@ -438,7 +456,7 @@ async def get_user_profile(
     )
 
 
-@router.patch("/api/user/profile", response_model=UserResponse)
+@router.patch("/api/user/profile", response_model=UserResponse, tags=["User Workspace"])
 async def update_user_profile(
     payload: UserProfileUpdateRequest,
     current_user: User = Depends(get_user_workspace_account),
@@ -1213,7 +1231,7 @@ async def set_orchestrator_mode(
 # ---------- URL Pre-Flight Health Probe & Onboarding ----------
 
 
-@router.post("/api/probe/url")
+@router.post("/api/probe/url", dependencies=[Depends(rate_limit("url_probe", limit=20, window_seconds=60))], tags=["User Workspace"])
 async def probe_web_url(
     payload: UrlProbeRequest,
     runtime: Any = Depends(_get_runtime),
@@ -1225,6 +1243,8 @@ async def probe_web_url(
         report = await url_inspector.inspect_url(payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    URL_PROBES_TOTAL.labels(mode="workspace", status=report.status).inc()
 
     db.add(
         UrlCheckLog(
@@ -1669,7 +1689,7 @@ def _hash_delete_otp(user_id: int, app_id: int, code: str, secret: str) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-@router.post("/api/user/apps/{app_id}/delete-otp")
+@router.post("/api/user/apps/{app_id}/delete-otp", dependencies=[Depends(rate_limit("delete_otp", limit=5, window_seconds=60))], tags=["User Workspace"])
 async def request_user_app_delete_otp(
     app_id: int,
     current_user: User = Depends(get_user_workspace_account),
@@ -1736,6 +1756,7 @@ async def request_user_app_delete_otp(
         if pref.telegram_enabled and pref.telegram_chat_id:
             await runtime.notifier._send_telegram(pref.telegram_chat_id, subject, body)
 
+    DELETE_OTPS_TOTAL.inc()
     response: dict[str, Any] = {
         "status": "otp_sent",
         "delivery": "email" if email_status == "SENT" else "preview",
@@ -2256,7 +2277,7 @@ async def get_public_status_badge(slug: str, db: AsyncSession = Depends(get_db))
     return Response(content=svg, media_type="image/svg+xml")
 
 
-@router.post("/api/public/probe")
+@router.post("/api/public/probe", dependencies=[Depends(rate_limit("url_probe", limit=20, window_seconds=60))], tags=["Telemetry"])
 async def public_probe_web_url(
     payload: UrlProbeRequest,
     runtime: Any = Depends(_get_runtime),
@@ -2266,6 +2287,7 @@ async def public_probe_web_url(
         report = await url_inspector.inspect_url(payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    URL_PROBES_TOTAL.labels(mode="public", status=report.status).inc()
     await runtime.ws_manager.broadcast(
         "url_checked",
         {
@@ -2336,7 +2358,7 @@ async def public_overview(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
 # ---------- Admin Users & Subscription History Analytics ----------
 
 
-@router.get("/api/admin/users")
+@router.get("/api/admin/users", tags=["Admin Operations"])
 async def admin_users_overview(
     _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
@@ -2450,7 +2472,7 @@ async def admin_users_overview(
     }
 
 
-@router.get("/api/admin/url-checks")
+@router.get("/api/admin/url-checks", tags=["Admin Operations"])
 async def admin_url_checks(
     limit: int = Query(default=100, ge=1, le=500),
     _: User = Depends(require_admin),
@@ -2481,10 +2503,138 @@ async def admin_url_checks(
     ]
 
 
+class ContactInquiryRequest(BaseModel):
+    """Support & enterprise contact request submitted from Contact 2 / About Us."""
+
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    topic: str = Field(default="Enterprise Self-Healing", max_length=120)
+    message: str = Field(min_length=3, max_length=4000)
+
+
+class ContactInquiryUpdateRequest(BaseModel):
+    """Admin status & note update for an incoming ContactInquiry."""
+
+    status: str = Field(pattern="^(OPEN|IN_PROGRESS|RESOLVED)$")
+    admin_note: str = Field(default="", max_length=2000)
+
+
+@router.post(
+    "/api/public/contact",
+    status_code=201,
+    dependencies=[Depends(rate_limit("contact", limit=5, window_seconds=60))],
+    tags=["User Workspace"],
+)
+async def submit_contact_inquiry(
+    payload: ContactInquiryRequest,
+    runtime: Any = Depends(_get_runtime),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Persist Contact 2 inquiry in PostgreSQL and notify admins if configured."""
+    ticket_code = f"HX-{secrets.token_hex(3).upper()}"
+    row = ContactInquiry(
+        ticket_code=ticket_code,
+        name=payload.name.strip(),
+        email=payload.email.strip(),
+        topic=payload.topic.strip() or "Enterprise Self-Healing",
+        message=payload.message.strip(),
+        status="OPEN",
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+
+    CONTACT_INQUIRIES_TOTAL.labels(topic=row.topic).inc()
+
+    cfg = await ensure_alert_settings(db, runtime.settings)
+    if cfg.email_enabled and cfg.admin_email:
+        await runtime.notifier._send_email(
+            cfg.admin_email,
+            f"[HEALX AI Contact] {row.ticket_code} — {row.topic}",
+            f"From: {row.name} <{row.email}>\nTopic: {row.topic}\n\n{row.message}",
+        )
+
+    await runtime.ws_manager.broadcast(
+        "contact_received",
+        {
+            "ticket_code": row.ticket_code,
+            "name": row.name,
+            "email": row.email,
+            "topic": row.topic,
+        },
+    )
+
+    return {
+        "id": row.id,
+        "ticket_code": row.ticket_code,
+        "name": row.name,
+        "email": row.email,
+        "topic": row.topic,
+        "message": row.message,
+        "status": row.status,
+        "created_at": row.created_at.isoformat(),
+    }
+
+
+@router.get("/api/admin/inquiries", tags=["Admin Operations"])
+async def list_admin_inquiries(
+    limit: int = Query(default=100, ge=1, le=500),
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    """List submitted Contact 2 support inquiries newest first (admin only)."""
+    rows = (
+        await db.execute(
+            select(ContactInquiry).order_by(desc(ContactInquiry.created_at)).limit(limit)
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "ticket_code": r.ticket_code,
+            "name": r.name,
+            "email": r.email,
+            "topic": r.topic,
+            "message": r.message,
+            "status": r.status,
+            "admin_note": r.admin_note,
+            "created_at": r.created_at.isoformat(),
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.patch("/api/admin/inquiries/{inquiry_id}", tags=["Admin Operations"])
+async def update_admin_inquiry(
+    inquiry_id: int,
+    payload: ContactInquiryUpdateRequest,
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Update status and internal resolution note for a support inquiry (admin only)."""
+    row = (
+        await db.execute(select(ContactInquiry).where(ContactInquiry.id == inquiry_id))
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Inquiry not found")
+    row.status = payload.status
+    row.admin_note = payload.admin_note.strip()
+    await db.commit()
+    await db.refresh(row)
+    return {
+        "id": row.id,
+        "ticket_code": row.ticket_code,
+        "status": row.status,
+        "admin_note": row.admin_note,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
 # ---------- AI Troubleshooting Advisor Chatbot ----------
 
 
-@router.get("/api/advisor/status")
+@router.get("/api/advisor/status", tags=["Advisor & Alerts"])
 async def advisor_status(
     runtime: Any = Depends(_get_runtime),
     _: User = Depends(get_user_workspace_account),
@@ -2496,7 +2646,7 @@ async def advisor_status(
     }
 
 
-@router.put("/api/admin/ai-settings")
+@router.put("/api/admin/ai-settings", tags=["Admin Operations"])
 async def update_ai_settings(
     payload: AiSettingsUpdateRequest,
     runtime: Any = Depends(_get_runtime),
@@ -2512,7 +2662,7 @@ async def update_ai_settings(
     }
 
 
-@router.post("/api/advisor/chat")
+@router.post("/api/advisor/chat", dependencies=[Depends(rate_limit("advisor_chat", limit=20, window_seconds=60))], tags=["Advisor & Alerts"])
 async def advisor_chat(
     payload: AdvisorChatRequest,
     runtime: Any = Depends(_get_runtime),
