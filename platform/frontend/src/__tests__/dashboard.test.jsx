@@ -1214,14 +1214,18 @@ describe("Self-Healing Dashboard UI", () => {
     expect(screen.getByText("Pro Payment Plan")).toBeInTheDocument();
   });
 
-  it("renders Hero14 first page with inline capture and Enter Workspace popup", () => {
+  it("renders simplified Gen AI Hero14 welcome page with inline prompt and Enter Workspace popup", () => {
     render(
       <MemoryRouter>
         <LandingHeroPage />
       </MemoryRouter>
     );
     expect(screen.getByRole("region", { name: /HEALX AI landing hero/i })).toBeInTheDocument();
-    expect(screen.getByLabelText("Live telemetry analytics preview")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Self-healing intelligence/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Live telemetry analytics preview")).not.toBeInTheDocument();
+
     const input = screen.getByLabelText("Work email or workspace handle");
     fireEvent.change(input, { target: { value: "ops@acme.io" } });
     fireEvent.click(screen.getByRole("button", { name: /Enter Platform/i }));

@@ -133,6 +133,19 @@ code {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background-image: radial-gradient(
+    ellipse 78% 42% at 50% -10%,
+    rgba(255, 255, 255, 0.065),
+    transparent 70%
+  );
+}
+
+[data-theme="light"] .app-shell {
+  background-image: radial-gradient(
+    ellipse 78% 42% at 50% -10%,
+    rgba(24, 24, 27, 0.045),
+    transparent 70%
+  );
 }
 
 .sidebar {
