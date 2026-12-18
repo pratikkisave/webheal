@@ -1276,6 +1276,12 @@ pre.json-box {
     flex-direction: row;
     flex-wrap: wrap;
   }
+  .page-content {
+    padding-bottom: calc(5.8rem + env(safe-area-inset-bottom));
+  }
+  .advisor-fab {
+    bottom: calc(4.85rem + env(safe-area-inset-bottom));
+  }
 }
 
 @media (max-width: 720px) {

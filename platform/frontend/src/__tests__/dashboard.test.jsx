@@ -579,10 +579,12 @@ describe("Self-Healing Dashboard UI", () => {
     expect(screen.getByText("24/7 Monitor")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
-    expect(screen.getByText("SLA & Alerts")).toBeInTheDocument();
-    expect(screen.getByText("Buy Premium")).toBeInTheDocument();
-    expect(screen.getByText("Settings")).toBeInTheDocument();
-    expect(screen.getByText("About Us")).toBeInTheDocument();
+    const workspaceMenu = screen.getByRole("menu", { name: "Workspace" });
+    expect(within(workspaceMenu).getByText("SLA & Alerts")).toBeInTheDocument();
+    expect(within(workspaceMenu).getByText("Buy Premium")).toBeInTheDocument();
+    expect(within(workspaceMenu).getByText("Settings")).toBeInTheDocument();
+    expect(within(workspaceMenu).queryByRole("menuitem", { name: /^About Us/i })).not.toBeInTheDocument();
+    expect(workspaceMenu).toHaveTextContent(/About Us/i);
 
     const adminBtn = screen.getByRole("button", { name: "Admin Login" });
     fireEvent.click(adminBtn);
@@ -1110,6 +1112,10 @@ describe("Self-Healing Dashboard UI", () => {
     await waitFor(() => {
       expect(screen.getByText(/user@example.com/i)).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole("tab", { name: /About Us/i }));
+    expect(screen.getByText("COMPANY INFORMATION")).toBeInTheDocument();
+    expect(screen.getByText("Connect with HEALX AI")).toBeInTheDocument();
   });
 
   it("renders SmoothCursor overlay non-interactively across dashboard themes", () => {
@@ -1354,7 +1360,39 @@ describe("Self-Healing Dashboard UI", () => {
     expect(drawer).toBeInTheDocument();
     expect(drawer).toHaveTextContent("Check Web App");
     expect(drawer).toHaveTextContent("Buy Premium");
-    expect(drawer).toHaveTextContent("About Us");
+    expect(drawer).toHaveTextContent(/Settings/i);
+    expect(drawer).toHaveTextContent(/About Us/i);
     expect(drawer).not.toHaveTextContent("Rules & Policies");
+  });
+
+  it("renders Android bottom navigation dock on mobile viewports", () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => ({
+      matches: query.includes("860px"),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    });
+    try {
+      render(
+        <ThemeProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={["/check"]}>
+              <Layout wsConnected={true} />
+            </MemoryRouter>
+          </AuthProvider>
+        </ThemeProvider>
+      );
+      const dock = screen.getByRole("navigation", { name: "Android bottom navigation" });
+      expect(dock).toBeInTheDocument();
+      expect(within(dock).getByText("Check")).toBeInTheDocument();
+      expect(within(dock).getByText("Settings")).toBeInTheDocument();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });
