@@ -128,10 +128,20 @@ async def lifespan(fastapi_app: FastAPI):
     logger.info("Shutting down Self-Healing Platform backend")
 
 
+OPENAPI_TAGS = [
+    {"name": "Telemetry", "description": "Health, Prometheus metrics, and public status endpoints"},
+    {"name": "Auth", "description": "JWT login, registration, Google Sign-In, and identity profile"},
+    {"name": "User Workspace", "description": "Auth-free User Panel probes, 24/7 watchers, plans, and inquiries"},
+    {"name": "Admin Operations", "description": "Strictly authenticated admin fleet, user, and inquiry governance"},
+    {"name": "MAPE-K Orchestrator", "description": "Autonomous monitoring, diagnosis, recovery, and verification loop"},
+    {"name": "Advisor & Alerts", "description": "Gemini AI troubleshooting advisor, WebSocket stream, and notifications"},
+]
+
 app = FastAPI(
-    title="AutoMend",
-    description="MAPE-K autonomous fault detection, root-cause diagnosis, recovery, and verification.",
-    version="1.0.0",
+    title="HEALX AI",
+    description="MAPE-K autonomous fault detection, root-cause diagnosis, recovery, and verification platform.",
+    version="1.1.0",
+    openapi_tags=OPENAPI_TAGS,
     lifespan=lifespan,
 )
 app.state.runtime = create_runtime()
@@ -146,7 +156,7 @@ app.add_middleware(
 app.include_router(api_router)
 
 
-@app.get("/health")
+@app.get("/health", tags=["Telemetry"])
 async def health() -> dict[str, Any]:
     """Return platform health and database connectivity status."""
     db_ok = await check_db_health()
@@ -157,17 +167,17 @@ async def health() -> dict[str, Any]:
     }
 
 
-@app.get("/metrics")
+@app.get("/metrics", tags=["Telemetry"])
 async def prometheus_metrics() -> Response:
     """Expose platform and target application Prometheus metrics."""
     return PlainTextResponse(generate_latest().decode("utf-8"), media_type=CONTENT_TYPE_LATEST)
 
 
-@app.get("/")
+@app.get("/", tags=["Telemetry"])
 async def root() -> dict[str, str]:
     """Return basic service metadata."""
     return {
-        "name": "Web Application Self-Healing Platform",
-        "version": "1.0.0",
+        "name": "HEALX AI Self-Healing Platform",
+        "version": "1.1.0",
         "status": "running",
     }

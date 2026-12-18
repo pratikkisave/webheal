@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from prometheus_client import Counter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,12 @@ from app.modules.knowledge.models import User
 bearer_scheme = HTTPBearer(auto_error=False)
 OPEN_USER_EMAIL = "guest@healx.ai"
 
+AUTH_REJECTIONS_TOTAL = Counter(
+    "healx_auth_rejections_total",
+    "Total authentication and authorization rejections",
+    ["reason"],
+)
+
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -21,6 +28,7 @@ async def get_current_user(
 ) -> User:
     """Strictly authenticate request via Bearer JWT and return the active User."""
     if credentials is None or not credentials.credentials:
+        AUTH_REJECTIONS_TOTAL.labels(reason="missing_token").inc()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing authentication token",
@@ -29,6 +37,7 @@ async def get_current_user(
         payload = decode_access_token(credentials.credentials)
         email = str(payload.get("sub", ""))
     except ValueError as exc:
+        AUTH_REJECTIONS_TOTAL.labels(reason="invalid_token").inc()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
@@ -36,6 +45,7 @@ async def get_current_user(
 
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user is None or not user.is_active:
+        AUTH_REJECTIONS_TOTAL.labels(reason="inactive_or_missing_user").inc()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account not found or inactive",
@@ -46,6 +56,7 @@ async def get_current_user(
 async def require_admin(current_user: User = Depends(get_current_user)) -> User:
     """Ensure the strictly authenticated user has the 'admin' role."""
     if current_user.role != "admin":
+        AUTH_REJECTIONS_TOTAL.labels(reason="forbidden_role").inc()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin role required for this operation",
