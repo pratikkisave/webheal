@@ -20,7 +20,7 @@
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(99, 102, 241, 0.24) 0%,
+    rgba(16, 185, 129, 0.26) 0%,
     rgba(56, 189, 248, 0.14) 45%,
     transparent 74%
   );
@@ -32,7 +32,7 @@
 [data-theme="light"] .genai-aura {
   background: radial-gradient(
     ellipse at center,
-    rgba(79, 70, 229, 0.16) 0%,
+    rgba(16, 185, 129, 0.16) 0%,
     rgba(14, 165, 233, 0.1) 45%,
     transparent 74%
   );
@@ -54,18 +54,18 @@
   gap: 0.5rem;
   padding: 0.36rem 0.88rem;
   border-radius: 999px;
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(5, 150, 105, 0.32);
+  background: rgba(16, 185, 129, 0.14);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: #a5b4fc;
+  color: #065f46;
 }
 
 [data-theme="light"] .hero14__eyebrow {
-  background: rgba(79, 70, 229, 0.08);
-  color: #3730a3;
+  background: rgba(16, 185, 129, 0.1);
+  color: #065f46;
 }
 
 .hero14__headline {

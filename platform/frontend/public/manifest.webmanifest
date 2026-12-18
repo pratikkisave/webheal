@@ -5,8 +5,8 @@
   "start_url": "/check",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#4f46e5",
-  "background_color": "#090e1c",
+  "theme_color": "#059669",
+  "background_color": "#e6f9ed",
   "icons": [
     {
       "src": "/healx-icon.svg",
