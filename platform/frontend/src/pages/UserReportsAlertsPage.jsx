@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import ModuleHero from "../components/ModuleHero";
 
 export default function UserReportsAlertsPage({ addToast, liveTick }) {
   const [summary, setSummary] = useState(null);
@@ -43,19 +45,18 @@ export default function UserReportsAlertsPage({ addToast, liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>My SLA Reports &amp; Alert Channels</h1>
-          <div className="muted">
-            Availability metrics for your monitored websites and personal Email/Slack/Telegram alerts
-          </div>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={handleTestAlert}>
-          Send Test Alert
-        </button>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • SLA & CHANNELS"
+        title="SLA & Alerts"
+        subtitle="Availability telemetry for your monitored websites and personal Email, Slack, and Telegram alert routing."
+        actions={
+          <button type="button" className="btn btn-primary" onClick={handleTestAlert}>
+            Send Test Alert
+          </button>
+        }
+      />
 
-      <div className="grid-cards">
+      <AnimatedContent className="grid-cards" distance={45} duration={0.65} stagger={0.08} trigger="mount">
         <div className="card">
           <div className="muted">My Availability SLA</div>
           <div className="kpi-value">
@@ -83,7 +84,7 @@ export default function UserReportsAlertsPage({ addToast, liveTick }) {
             <AnimatedNumber value={summary?.average_mttr_seconds ?? 0} suffix="s" />
           </div>
         </div>
-      </div>
+      </AnimatedContent>
 
       {alerts && (
         <form onSubmit={handleSaveAlerts} className="card" style={{ marginBottom: "1.25rem" }}>

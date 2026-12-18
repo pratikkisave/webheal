@@ -2,11 +2,16 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
+import PixelCard from "../components/PixelCard";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
+import { useTheme } from "../hooks/useTheme";
 
 export default function UserPremiumPlansPage({ addToast }) {
   const { user, plan, updatePlan } = useAuth();
+  const { theme } = useTheme() || { theme: "dark" };
+  const tone = theme === "light" ? "light" : "dark";
   const [plans, setPlans] = useState([]);
   const [billingHistory, setBillingHistory] = useState([]);
   const [billing, setBilling] = useState("monthly");
@@ -17,7 +22,7 @@ export default function UserPremiumPlansPage({ addToast }) {
     try {
       const [planList, billData] = await Promise.all([
         api.getPlans(),
-        user ? api.getUserBilling() : Promise.resolve({ history: [] }),
+        api.getUserBilling().catch(() => ({ history: [] })),
       ]);
       setPlans(planList);
       setBillingHistory(billData?.history || []);
@@ -32,10 +37,6 @@ export default function UserPremiumPlansPage({ addToast }) {
 
   async function handleConfirmPurchase() {
     if (!checkoutPlan) return;
-    if (!user) {
-      addToast?.("Sign In Required", "Click 'Sign In / Admin' in the topbar to activate a paid subscription.", "info");
-      return;
-    }
     setSubmitting(true);
     try {
       const updated = await api.subscribePlan(checkoutPlan.id, billing);
@@ -56,23 +57,20 @@ export default function UserPremiumPlansPage({ addToast }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Premium Web Application Monitoring &amp; Billing</h1>
-          <div className="muted">
-            Unlock 24/7 autonomous MAPE-K monitoring, custom recovery webhooks, personal alerts &amp; billing receipts
-          </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-          <span className="muted">Current Plan:</span>
-          <StatusBadge value={plan} />
-          {(plan === "pro" || plan === "enterprise") && (
+      <ModuleHero
+        badge="HEALX AI • PLANS & BILLING"
+        title="Premium Plans"
+        subtitle="Unlock 24/7 autonomous MAPE-K monitoring, custom recovery webhooks, personal alerts, and billing receipts."
+        actions={
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <span className="muted">Current Plan:</span>
+            <StatusBadge value={plan} />
             <Link to="/monitor" className="btn btn-primary btn-sm">
               Open 24/7 Monitor →
             </Link>
-          )}
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem" }}>
         <button
@@ -100,18 +98,45 @@ export default function UserPremiumPlansPage({ addToast }) {
         trigger="mount"
         style={{ alignItems: "stretch" }}
       >
-        {plans.map((p) => {
+        {plans.map((p, idx) => {
           const price = billing === "annual" ? p.annual_price : p.monthly_price;
           const isCurrent = plan === p.id;
           const isFeatured = Boolean(p.highlighted);
+          const isEnterprise = p.id === "enterprise";
           return (
-            <div
+            <PixelCard
               key={p.id}
-              className={`card pricing-card${isFeatured ? " pricing-featured" : ""}`}
-              style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}
+              variant={isFeatured ? "blue" : "default"}
+              colors={
+                tone === "light"
+                  ? isFeatured
+                    ? ["#0c4a6e", "#0369a1", "#18181b"]
+                    : ["#18181b", "#52525b", "#a1a1aa"]
+                  : isFeatured
+                  ? ["#f8fafc", "#e2e8f0", "#7dd3fc"]
+                  : ["#f8fafc", "#f1f5f9", "#cbd5e1"]
+              }
+              glowColor={tone === "light" ? "#71717a" : "#cbd5e1"}
+              shape={isEnterprise ? "diamond" : "square"}
+              origin={isFeatured ? "pointer" : "center"}
+              gap={5}
+              pixelSize={2}
+              speed={isFeatured ? 42 : 32}
+              revealDuration={600}
+              spotlight={0.55}
+              glow={isFeatured ? 0.65 : 0.45}
+              opacity={isFeatured ? 0.42 : 0.32}
+              fade={0.68}
+              trigger="hover"
+              radius={18}
+              clickPulse
+              intro
+              introDelay={idx * 100}
+              theme={tone}
+              className={`pixel-card--payment pricing-card${isFeatured ? " pricing-featured" : ""}`}
             >
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
                   <h2 style={{ margin: 0 }}>{p.name}</h2>
                   {isFeatured && <span className="badge">RECOMMENDED</span>}
                 </div>
@@ -125,8 +150,8 @@ export default function UserPremiumPlansPage({ addToast }) {
                 </div>
 
                 <ul style={{ paddingLeft: "1.15rem", margin: "0 0 1.25rem", display: "flex", flexDirection: "column", gap: "0.45rem" }}>
-                  {p.features.map((feat, idx) => (
-                    <li key={idx} style={{ fontSize: "0.85rem" }}>{feat}</li>
+                  {p.features.map((feat, fIdx) => (
+                    <li key={fIdx} style={{ fontSize: "0.85rem" }}>{feat}</li>
                   ))}
                 </ul>
               </div>
@@ -143,22 +168,45 @@ export default function UserPremiumPlansPage({ addToast }) {
                   ? "Downgrade to Starter"
                   : `Buy ${p.name} ($${price}/mo)`}
               </button>
-            </div>
+            </PixelCard>
           );
         })}
       </AnimatedContent>
 
       {checkoutPlan && (
-        <div className="card" style={{ marginTop: "1.25rem", marginBottom: "1.25rem", borderColor: "var(--text-primary)" }}>
-          <h3>Confirm Monitoring Subscription</h3>
-          <p className="muted">
+        <PixelCard
+          colors={tone === "light" ? ["#18181b", "#52525b", "#a1a1aa"] : ["#f8fafc", "#f1f5f9", "#cbd5e1"]}
+          glowColor={tone === "light" ? "#71717a" : "#cbd5e1"}
+          shape="square"
+          origin="center"
+          gap={5}
+          pixelSize={2}
+          speed={35}
+          revealDuration={600}
+          spotlight={0.5}
+          glow={0.55}
+          opacity={0.35}
+          fade={0.7}
+          trigger="always"
+          radius={18}
+          clickPulse
+          intro
+          theme={tone}
+          className="pixel-card--checkout"
+          style={{ marginTop: "1.25rem", marginBottom: "1.25rem" }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+            <h3 style={{ margin: 0 }}>Confirm Monitoring Subscription &amp; Payment</h3>
+            <span className="badge">{billing.toUpperCase()}</span>
+          </div>
+          <p className="muted" style={{ marginTop: "0.55rem" }}>
             Activating <strong>{checkoutPlan.name}</strong> ({billing} billing at{" "}
             <strong>
               ${billing === "annual" ? checkoutPlan.annual_price : checkoutPlan.monthly_price}/mo
             </strong>
             ) for your web application monitoring account.
           </p>
-          <div style={{ display: "flex", gap: "0.6rem" }}>
+          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
             <button
               type="button"
               className="btn btn-primary"
@@ -175,7 +223,7 @@ export default function UserPremiumPlansPage({ addToast }) {
               Cancel
             </button>
           </div>
-        </div>
+        </PixelCard>
       )}
 
       <div className="card table-wrap" style={{ marginTop: "1.25rem" }}>

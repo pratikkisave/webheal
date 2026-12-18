@@ -21,7 +21,11 @@ from app.core.db import get_db
 from app.core.security import hash_password, verify_password
 from app.modules.advisor.chatbot import TroubleshootingAdvisor
 from app.modules.alerts.notifier import ensure_alert_settings
-from app.modules.auth.dependencies import get_current_user, require_admin
+from app.modules.auth.dependencies import (
+    get_current_user,
+    get_user_workspace_account,
+    require_admin,
+)
 from app.modules.auth.schemas import (
     GoogleAuthRequest,
     LoginRequest,
@@ -418,10 +422,26 @@ async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
     )
 
 
+@router.get("/api/user/profile", response_model=UserResponse)
+async def get_user_profile(
+    current_user: User = Depends(get_user_workspace_account),
+) -> UserResponse:
+    """Return the active User Panel profile without requiring authentication."""
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        role=current_user.role,
+        plan=current_user.plan,
+        auth_provider=current_user.auth_provider,
+        is_active=current_user.is_active,
+    )
+
+
 @router.patch("/api/user/profile", response_model=UserResponse)
 async def update_user_profile(
     payload: UserProfileUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
     """Update the authenticated user's display name."""
@@ -1197,7 +1217,7 @@ async def set_orchestrator_mode(
 async def probe_web_url(
     payload: UrlProbeRequest,
     runtime: Any = Depends(_get_runtime),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Perform a deep pre-flight health check on a web application URL and log to user history."""
@@ -1330,7 +1350,7 @@ async def list_monitoring_plans() -> list[dict[str, Any]]:
 async def subscribe_plan(
     payload: PlanSubscribeRequest,
     runtime: Any = Depends(_get_runtime),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
     """Upgrade or switch the authenticated user's web monitoring plan and record history."""
@@ -1425,7 +1445,7 @@ class AiSettingsUpdateRequest(BaseModel):
 
 @router.get("/api/user/apps")
 async def list_user_apps(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """List applications owned by the authenticated user with 24/7 telemetry summary."""
@@ -1486,7 +1506,7 @@ async def list_user_apps(
 async def create_user_monitored_app(
     payload: UserAppCreateRequest,
     runtime: Any = Depends(_get_runtime),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Allow Pro/Enterprise users to add a web URL for 24/7 continuous monitoring."""
@@ -1560,7 +1580,7 @@ async def create_user_monitored_app(
 async def update_user_app_settings(
     app_id: int,
     payload: UserAppSettingsUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Update check interval, maintenance mode, recovery webhook, and expected status for a user app."""
@@ -1601,7 +1621,7 @@ async def update_user_app_settings(
 @router.post("/api/user/apps/{app_id}/test-webhook")
 async def test_user_app_webhook(
     app_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Send a test recovery webhook payload for a user-monitored application."""
@@ -1652,7 +1672,7 @@ def _hash_delete_otp(user_id: int, app_id: int, code: str, secret: str) -> str:
 @router.post("/api/user/apps/{app_id}/delete-otp")
 async def request_user_app_delete_otp(
     app_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     runtime: Any = Depends(_get_runtime),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -1734,7 +1754,7 @@ async def delete_user_app(
     app_id: int,
     otp: str | None = Query(default=None),
     payload: DeleteAppOtpRequest | None = Body(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     runtime: Any = Depends(_get_runtime),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
@@ -1814,7 +1834,7 @@ async def delete_user_app(
 async def get_user_app_metrics(
     app_id: int,
     limit: int = Query(default=40, ge=1, le=200),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """Return 24/7 telemetry samples for a user-owned web application."""
@@ -1852,7 +1872,7 @@ async def get_user_app_metrics(
 
 @router.get("/api/user/incidents")
 async def list_user_incidents(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """Return recent faults and auto-recoveries for the authenticated user's apps."""
@@ -1890,7 +1910,7 @@ async def list_user_incidents(
 @router.get("/api/user/url-checks")
 async def list_user_url_checks(
     limit: int = Query(default=50, ge=1, le=200),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """Return the authenticated user's own URL health check history."""
@@ -1920,7 +1940,7 @@ async def list_user_url_checks(
 
 @router.get("/api/user/billing")
 async def get_user_billing_history(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Return current plan and subscription receipt history for the user."""
@@ -1950,7 +1970,7 @@ async def get_user_billing_history(
 
 @router.get("/api/user/alerts/settings")
 async def get_user_alert_settings(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Get personal Email/Slack/Telegram notification preferences for the user."""
@@ -1981,7 +2001,7 @@ async def get_user_alert_settings(
 @router.put("/api/user/alerts/settings")
 async def update_user_alert_settings(
     payload: UserAlertSettingsRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Save personal alert notification settings (Pro/Enterprise)."""
@@ -2016,7 +2036,7 @@ async def update_user_alert_settings(
 @router.post("/api/user/alerts/test")
 async def send_user_test_alert(
     runtime: Any = Depends(_get_runtime),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Send a test alert to the user's configured personal channels."""
@@ -2051,7 +2071,7 @@ async def send_user_test_alert(
 
 @router.get("/api/user/reports/summary")
 async def get_user_sla_summary(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Compute SLA availability, MTTD, MTTR, and auto-recovery % for user's own apps."""
@@ -2118,7 +2138,7 @@ async def get_user_sla_summary(
 @router.get("/api/user/postmortems/{incident_id}")
 async def get_user_incident_postmortem(
     incident_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Generate a downloadable postmortem report for an incident on the user's own app."""
@@ -2467,7 +2487,7 @@ async def admin_url_checks(
 @router.get("/api/advisor/status")
 async def advisor_status(
     runtime: Any = Depends(_get_runtime),
-    _: User = Depends(get_current_user),
+    _: User = Depends(get_user_workspace_account),
 ) -> dict[str, Any]:
     """Return whether Gemini AI is configured for the troubleshooting chatbot."""
     return {
@@ -2496,7 +2516,7 @@ async def update_ai_settings(
 async def advisor_chat(
     payload: AdvisorChatRequest,
     runtime: Any = Depends(_get_runtime),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_workspace_account),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Provide context-aware Gemini/playbook remediation advice and exact error context."""

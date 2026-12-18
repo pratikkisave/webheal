@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import "../charts/chartSetup";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 import { useTheme } from "../hooks/useTheme";
 
@@ -41,16 +43,13 @@ export default function AdminUsersPage({ liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Users &amp; Subscription History</h1>
-          <div className="muted">
-            Track registered users by plan, active 24/7 monitored websites, and full subscription audit history
-          </div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • SUBSCRIBER INTELLIGENCE"
+        title="Users & Plans"
+        subtitle="Track registered users by plan, active 24/7 monitored websites, estimated MRR, and subscription audit history."
+      />
 
-      <div className="grid-cards">
+      <AnimatedContent className="grid-cards" distance={45} duration={0.65} stagger={0.08} trigger="mount">
         <div className="card">
           <div className="muted">Registered Users</div>
           <div className="kpi-value">
@@ -83,8 +82,9 @@ export default function AdminUsersPage({ liveTick }) {
             24/7 Apps • {summary.total_url_checks ?? 0} URL Check(s)
           </div>
         </div>
-      </div>
+      </AnimatedContent>
 
+      <AnimatedContent distance={45} duration={0.65} delay={0.12} trigger="mount">
       <div className="grid-charts">
         <div className="card" style={{ height: "300px" }}>
           <h3>Subscribers by Plan Tier</h3>
@@ -248,6 +248,7 @@ export default function AdminUsersPage({ liveTick }) {
           </tbody>
         </table>
       </div>
+      </AnimatedContent>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import { useAuth } from "../hooks/useAuth";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 
 const AVAILABLE_ACTIONS = [
   "restart_service",
@@ -12,7 +13,6 @@ const AVAILABLE_ACTIONS = [
 ];
 
 export default function RulesPoliciesPage({ addToast }) {
-  const { isAdmin } = useAuth();
   const [apps, setApps] = useState([]);
   const [rules, setRules] = useState([]);
   const [policies, setPolicies] = useState([]);
@@ -93,17 +93,13 @@ export default function RulesPoliciesPage({ addToast }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Rules &amp; Policies</h1>
-          <div className="muted">
-            Configure threshold detection rules and fault-to-recovery action mappings{" "}
-            {!isAdmin && "(Read-Only Viewer Mode)"}
-          </div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • POLICY ENGINE"
+        title="Rules & Policies"
+        subtitle="Configure threshold detection rules, multi-check triggers, and fault-to-recovery action mappings."
+      />
 
-      {isAdmin && (
+      <AnimatedContent distance={45} duration={0.65} stagger={0.09} trigger="mount">
         <div className="card" style={{ marginBottom: "1.25rem" }}>
           <h3>Add Threshold Rule</h3>
           <form onSubmit={handleCreateRule} className="form-grid">
@@ -179,7 +175,6 @@ export default function RulesPoliciesPage({ addToast }) {
             <button type="submit" className="btn btn-primary">Add Rule</button>
           </form>
         </div>
-      )}
 
       <div className="card table-wrap" style={{ marginBottom: "1.25rem" }}>
         <h3>Detection Threshold Rules</h3>
@@ -192,7 +187,7 @@ export default function RulesPoliciesPage({ addToast }) {
               <th>Consecutive</th>
               <th>Severity</th>
               <th>Enabled</th>
-              {isAdmin && <th>Actions</th>}
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -204,16 +199,14 @@ export default function RulesPoliciesPage({ addToast }) {
                 <td>{r.consecutive_required}</td>
                 <td>{r.severity}</td>
                 <td>{r.enabled ? "Yes" : "No"}</td>
-                {isAdmin && (
-                  <td style={{ display: "flex", gap: "0.4rem" }}>
-                    <button type="button" className="btn btn-sm" onClick={() => handleToggleRule(r)}>
-                      {r.enabled ? "Disable" : "Enable"}
-                    </button>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteRule(r.id)}>
-                      Delete
-                    </button>
-                  </td>
-                )}
+                <td style={{ display: "flex", gap: "0.4rem" }}>
+                  <button type="button" className="btn btn-sm" onClick={() => handleToggleRule(r)}>
+                    {r.enabled ? "Disable" : "Enable"}
+                  </button>
+                  <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDeleteRule(r.id)}>
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -230,7 +223,7 @@ export default function RulesPoliciesPage({ addToast }) {
               <th>Cooldown (s)</th>
               <th>Max Attempts</th>
               <th>Enabled</th>
-              {isAdmin && <th>Save</th>}
+              <th>Save</th>
             </tr>
           </thead>
           <tbody>
@@ -239,7 +232,6 @@ export default function RulesPoliciesPage({ addToast }) {
                 <td><code>{p.fault_type}</code></td>
                 <td>
                   <input
-                    disabled={!isAdmin}
                     value={Array.isArray(p.actions) ? p.actions.join(", ") : ""}
                     onChange={(e) =>
                       updatePolicyField(p.fault_type, {
@@ -255,7 +247,6 @@ export default function RulesPoliciesPage({ addToast }) {
                 <td style={{ width: "110px" }}>
                   <input
                     type="number"
-                    disabled={!isAdmin}
                     value={p.cooldown_seconds}
                     onChange={(e) =>
                       updatePolicyField(p.fault_type, { cooldown_seconds: e.target.value })
@@ -266,7 +257,6 @@ export default function RulesPoliciesPage({ addToast }) {
                   <input
                     type="number"
                     min="1"
-                    disabled={!isAdmin}
                     value={p.max_attempts}
                     onChange={(e) =>
                       updatePolicyField(p.fault_type, { max_attempts: e.target.value })
@@ -277,29 +267,27 @@ export default function RulesPoliciesPage({ addToast }) {
                   <input
                     type="checkbox"
                     style={{ width: "auto" }}
-                    disabled={!isAdmin}
                     checked={p.enabled}
                     onChange={(e) =>
                       updatePolicyField(p.fault_type, { enabled: e.target.checked })
                     }
                   />
                 </td>
-                {isAdmin && (
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => handlePolicySave(p)}
-                    >
-                      Save
-                    </button>
-                  </td>
-                )}
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handlePolicySave(p)}
+                  >
+                    Save
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      </AnimatedContent>
     </div>
   );
 }

@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import TelemetryCharts from "../charts/TelemetryCharts";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 
@@ -25,10 +27,7 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
   const [otpError, setOtpError] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
 
-  const isPaid = plan === "pro" || plan === "enterprise";
-
   async function load() {
-    if (!isPaid) return;
     const [appList, incList] = await Promise.all([
       api.getUserApps(),
       api.getUserIncidents(),
@@ -44,10 +43,10 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
 
   useEffect(() => {
     load();
-  }, [isPaid, liveTick, selectedId]);
+  }, [liveTick, selectedId]);
 
   useEffect(() => {
-    if (!isPaid || !lastEvent || lastEvent.type !== "metric_sample" || !lastEvent.data) {
+    if (!lastEvent || lastEvent.type !== "metric_sample" || !lastEvent.data) {
       return;
     }
     const sample = lastEvent.data;
@@ -84,7 +83,7 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
         },
       ]);
     }
-  }, [lastEvent, isPaid, selectedId, apps]);
+  }, [lastEvent, selectedId, apps]);
 
   const myLiveEvents = useMemo(() => {
     const ownedIds = new Set(apps.map((a) => a.id));
@@ -219,34 +218,17 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
     }
   }
 
-  if (!isPaid) {
-    return (
-      <div className="card">
-        <h2>24/7 Continuous Monitoring Requires a Premium Plan</h2>
-        <p className="muted">
-          Upgrade to <strong>Pro</strong> or <strong>Enterprise</strong> to continuously monitor your
-          web applications 24 hours a day with live charts and automated self-healing.
-        </p>
-        <Link to="/upgrade" className="btn btn-primary">
-          View &amp; Buy Premium Plans →
-        </Link>
-      </div>
-    );
-  }
-
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>24/7 Continuous Web Monitoring</h1>
-          <div className="muted">
-            Monitor production web services continuously, trigger recovery webhooks, manage maintenance windows &amp; public status pages
-          </div>
-        </div>
-        <span className="badge badge-up">24/7 CONTINUOUS ACTIVE • {plan.toUpperCase()}</span>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • 24/7 MONITOR"
+        title="24/7 Monitoring"
+        subtitle="Monitor production web services continuously, trigger recovery webhooks, manage maintenance windows, and export public status badges."
+        actions={<span className="badge badge-up">24/7 CONTINUOUS ACTIVE • {(plan || "OPEN").toUpperCase()}</span>}
+      />
 
-      <div className="card" style={{ marginBottom: "1.25rem" }}>
+      <AnimatedContent distance={42} duration={0.65} trigger="mount">
+        <div className="card" style={{ marginBottom: "1.25rem" }}>
         <h3>Add Web Application for 24/7 Monitoring</h3>
         <form onSubmit={handleAddApp} className="form-grid">
           <div>
@@ -259,7 +241,7 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div style={{ gridColumn: "span 2" }}>
+          <div className="form-span-2">
             <label htmlFor="monAppUrl">Web Application URL</label>
             <input
               id="monAppUrl"
@@ -273,7 +255,8 @@ export default function UserMonitoringPage({ addToast, liveTick, lastEvent, live
             {busy ? "Checking & Starting..." : "Start 24/7 Monitor"}
           </button>
         </form>
-      </div>
+        </div>
+      </AnimatedContent>
 
       {apps.length > 0 && (
         <div className="filter-bar">

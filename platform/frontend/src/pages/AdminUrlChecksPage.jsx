@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 
 export default function AdminUrlChecksPage({ liveTick }) {
@@ -11,15 +13,13 @@ export default function AdminUrlChecksPage({ liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>User URL Health Checks</h1>
-          <div className="muted">
-            Every web application URL health check executed by users in the User Portal
-          </div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • PROBE AUDIT LOG"
+        title="URL Health Audit"
+        subtitle="Every web application URL health check executed across the unified workspace, scored 0–100 with root-cause diagnostics."
+      />
 
+      <AnimatedContent distance={42} duration={0.65} trigger="mount">
       <div className="card table-wrap">
         <table>
           <thead>
@@ -60,6 +60,7 @@ export default function AdminUrlChecksPage({ liveTick }) {
           </tbody>
         </table>
       </div>
+      </AnimatedContent>
     </div>
   );
 }

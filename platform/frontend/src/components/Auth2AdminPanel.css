@@ -1,0 +1,136 @@
+.auth2-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  animation: auth2Fade 0.2s ease both;
+}
+
+.auth2-shell {
+  width: min(860px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  border-radius: 18px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  box-shadow: 0 32px 68px -20px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  animation: auth2ScaleIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (max-width: 760px) {
+  .auth2-shell {
+    grid-template-columns: 1fr;
+  }
+  .auth2-showcase {
+    display: none;
+  }
+}
+
+.auth2-form-pane {
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background: var(--bg-card);
+}
+
+.auth2-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.auth2-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.auth2-oauth-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.auth2-oauth-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+.auth2-showcase {
+  position: relative;
+  padding: 1.75rem;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  overflow: hidden;
+}
+
+.auth2-showcase-mesh {
+  position: absolute;
+  inset: 0;
+  background: url('/healx-mesh.svg') center / cover no-repeat;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.auth2-feature-list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.auth2-feature-item {
+  padding: 0.72rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+@media (max-width: 640px) {
+  .auth2-shell {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+  .auth2-form-pane {
+    padding: 1.15rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth2-oauth-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes auth2Fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes auth2ScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import AdvisorChatbot from "./components/AdvisorChatbot";
@@ -9,26 +8,32 @@ import ToastContainer from "./components/ToastContainer";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { useLiveWebSocket } from "./hooks/useLiveWebSocket";
 import { ThemeProvider } from "./hooks/useTheme";
+import AboutUsPage from "./pages/AboutUsPage";
 import AdminUrlChecksPage from "./pages/AdminUrlChecksPage";
 import AdminUsersPage from "./pages/AdminUsersPage";
+import AlertsSettingsPage from "./pages/AlertsSettingsPage";
+import ApplicationsPage from "./pages/ApplicationsPage";
 import IncidentsPage from "./pages/IncidentsPage";
-import LoginPage from "./pages/LoginPage";
+import LandingHeroPage from "./pages/LandingHeroPage";
 import OverviewPage from "./pages/OverviewPage";
+import PremiumAgentPage from "./pages/PremiumAgentPage";
 import PublicStatusPage from "./pages/PublicStatusPage";
+import RecoveryHistoryPage from "./pages/RecoveryHistoryPage";
+import ReportsPage from "./pages/ReportsPage";
+import RulesPoliciesPage from "./pages/RulesPoliciesPage";
 import UserCheckGuidePage from "./pages/UserCheckGuidePage";
 import UserMonitoringPage from "./pages/UserMonitoringPage";
 import UserPremiumPlansPage from "./pages/UserPremiumPlansPage";
 import UserReportsAlertsPage from "./pages/UserReportsAlertsPage";
 import UserSettingsPage from "./pages/UserSettingsPage";
 
-function ProtectedApp() {
-  const { user, isAdmin } = useAuth();
+function PlatformApp() {
+  const { isAdmin } = useAuth();
   const [liveTick, setLiveTick] = useState(0);
   const [lastEvent, setLastEvent] = useState(null);
   const [liveEvents, setLiveEvents] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [advisorPrompt, setAdvisorPrompt] = useState(null);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const openAdvisorForIncident = useCallback((inc) => {
     setAdvisorPrompt({
@@ -124,9 +129,9 @@ function ProtectedApp() {
           element={
             <Layout
               wsConnected={connected}
-              onRefreshTick={handleManualTick}
-              onOpenAdvisor={user ? openAdvisorGeneral : undefined}
-              onOpenAuth={() => setAuthModalOpen(true)}
+              onRefreshTick={isAdmin ? handleManualTick : undefined}
+              onOpenAdvisor={openAdvisorGeneral}
+              addToast={addToast}
             />
           }
         >
@@ -143,16 +148,23 @@ function ProtectedApp() {
                   />
                 }
               />
-              <Route path="users" element={<AdminUsersPage liveTick={liveTick} />} />
-              <Route path="checks" element={<AdminUrlChecksPage liveTick={liveTick} />} />
+              <Route path="applications" element={<ApplicationsPage addToast={addToast} />} />
               <Route
                 path="incidents"
                 element={<IncidentsPage liveTick={liveTick} onAskAdvisor={openAdvisorForIncident} />}
               />
+              <Route path="recovery" element={<RecoveryHistoryPage liveTick={liveTick} />} />
+              <Route path="rules" element={<RulesPoliciesPage addToast={addToast} />} />
+              <Route path="agent" element={<PremiumAgentPage addToast={addToast} liveTick={liveTick} />} />
+              <Route path="reports" element={<ReportsPage liveTick={liveTick} />} />
+              <Route path="alerts" element={<AlertsSettingsPage addToast={addToast} liveTick={liveTick} />} />
+              <Route path="users" element={<AdminUsersPage liveTick={liveTick} />} />
+              <Route path="checks" element={<AdminUrlChecksPage liveTick={liveTick} />} />
             </>
-          ) : !user ? (
+          ) : (
             <>
-              <Route index element={<UserCheckGuidePage addToast={addToast} />} />
+              <Route index element={<LandingHeroPage addToast={addToast} />} />
+              <Route path="check" element={<UserCheckGuidePage addToast={addToast} />} />
               <Route
                 path="overview"
                 element={
@@ -165,11 +177,6 @@ function ProtectedApp() {
                   />
                 }
               />
-              <Route path="upgrade" element={<UserPremiumPlansPage addToast={addToast} />} />
-            </>
-          ) : (
-            <>
-              <Route index element={<UserCheckGuidePage addToast={addToast} />} />
               <Route
                 path="monitor"
                 element={
@@ -188,37 +195,17 @@ function ProtectedApp() {
               />
               <Route path="upgrade" element={<UserPremiumPlansPage addToast={addToast} />} />
               <Route path="settings" element={<UserSettingsPage addToast={addToast} />} />
+              <Route path="about" element={<AboutUsPage addToast={addToast} />} />
             </>
           )}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {authModalOpen &&
-        !user &&
-        createPortal(
-          <div
-            className="google-chooser-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Account sign in"
-            onClick={() => setAuthModalOpen(false)}
-          >
-            <LoginPage
-              embedded
-              addToast={addToast}
-              onClose={() => setAuthModalOpen(false)}
-              onSuccess={() => setAuthModalOpen(false)}
-            />
-          </div>,
-          document.body
-        )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      {user && (
-        <AdvisorChatbot
-          externalRequest={advisorPrompt}
-          onClearExternal={() => setAdvisorPrompt(null)}
-        />
-      )}
+      <AdvisorChatbot
+        externalRequest={advisorPrompt}
+        onClearExternal={() => setAdvisorPrompt(null)}
+      />
     </>
   );
 }
@@ -229,7 +216,7 @@ export default function App() {
       <AuthProvider>
         <SmoothCursor />
         <BrowserRouter>
-          <ProtectedApp />
+          <PlatformApp />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

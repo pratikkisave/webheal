@@ -196,6 +196,13 @@ def test_auth_and_rbac_enforcement(api_client) -> None:
     assert create_resp.status_code == 403
     assert client.post("/api/alerts/test", headers=viewer_headers).status_code == 403
 
+    # User panel routes work without authentication, while admin endpoints still require auth
+    assert client.get("/api/user/profile").status_code == 200
+    assert client.get("/api/user/apps").status_code == 200
+    assert client.get("/api/advisor/status").status_code == 200
+    assert client.get("/api/admin/users").status_code == 401
+    assert client.get("/api/admin/url-checks").status_code == 401
+
     # User profile update & password change in Settings module
     prof = client.patch("/api/user/profile", headers=viewer_headers, json={"full_name": "Updated Viewer"})
     assert prof.status_code == 200

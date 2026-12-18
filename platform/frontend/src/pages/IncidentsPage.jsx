@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 
 export default function IncidentsPage({ liveTick, onAskAdvisor }) {
@@ -86,28 +88,27 @@ export default function IncidentsPage({ liveTick, onAskAdvisor }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Incidents</h1>
-          <div className="muted">
-            Enterprise fault lifecycle audit with root-cause evidence, MTTR telemetry &amp; AI escalation
-          </div>
-        </div>
-        {(filters.status || filters.fault_type || filters.app_id || search) && (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              setFilters({ status: "", fault_type: "", app_id: "" });
-              setSearch("");
-            }}
-          >
-            Reset Filters
-          </button>
-        )}
-      </div>
+      <ModuleHero
+        badge="HEALX AI • INCIDENT TRIAGE"
+        title="Incidents"
+        subtitle="Enterprise fault lifecycle audit with root-cause evidence, MTTR telemetry, and AI Copilot remediation."
+        actions={
+          (filters.status || filters.fault_type || filters.app_id || search) ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setFilters({ status: "", fault_type: "", app_id: "" });
+                setSearch("");
+              }}
+            >
+              Reset Filters
+            </button>
+          ) : null
+        }
+      />
 
-      <div className="grid-cards">
+      <AnimatedContent className="grid-cards" distance={45} duration={0.65} stagger={0.08} trigger="mount">
         <div className="card">
           <div className="muted">Matched Incidents</div>
           <div className="kpi-value">{counts.total}</div>
@@ -124,7 +125,7 @@ export default function IncidentsPage({ liveTick, onAskAdvisor }) {
           <div className="muted">Escalated</div>
           <div className="kpi-value">{counts.escalated}</div>
         </div>
-      </div>
+      </AnimatedContent>
 
       <div className="card" style={{ marginBottom: "1rem" }}>
         <div className="form-grid">

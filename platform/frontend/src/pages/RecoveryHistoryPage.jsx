@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { ActionSuccessChart } from "../charts/ReportCharts";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 
 export default function RecoveryHistoryPage({ liveTick }) {
@@ -16,14 +18,14 @@ export default function RecoveryHistoryPage({ liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Recovery History</h1>
-          <div className="muted">Executed recovery actions and verified success rates per action type</div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • RECOVERY AUDIT"
+        title="Recovery History"
+        subtitle="Executed automated recovery actions, verification results, and historical effectiveness rates per action type."
+      />
 
-      <div className="grid-charts">
+      <AnimatedContent distance={45} duration={0.65} stagger={0.09} trigger="mount">
+        <div className="grid-charts">
         <div className="card">
           <h3>Success Rate by Action Type (%)</h3>
           <ActionSuccessChart actionStats={stats} />
@@ -97,7 +99,8 @@ export default function RecoveryHistoryPage({ liveTick }) {
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </AnimatedContent>
     </div>
   );
 }

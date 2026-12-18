@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
-import { useAuth } from "../hooks/useAuth";
 
 export default function PremiumAgentPage({ addToast, liveTick }) {
-  const { isAdmin } = useAuth();
   const [insights, setInsights] = useState(null);
   const [orchStatus, setOrchStatus] = useState(null);
   const [incidents, setIncidents] = useState([]);
@@ -71,21 +71,20 @@ export default function PremiumAgentPage({ addToast, liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Premium Agent Intelligence</h1>
-          <div className="muted">
-            SLO error-budget burn rates, predictive breach forecasting, autonomy control &amp; AI postmortems
-          </div>
-        </div>
-        {isAdmin && orchStatus && (
-          <button type="button" className="btn btn-primary" onClick={handleToggleMode}>
-            {orchStatus.dry_run_mode ? "Mode: SHADOW (Switch to LIVE)" : "Mode: AUTONOMOUS (Switch to SHADOW)"}
-          </button>
-        )}
-      </div>
+      <ModuleHero
+        badge="HEALX AI • AUTONOMOUS INTELLIGENCE"
+        title="Autonomous Agent"
+        subtitle="SLO error-budget burn rates, predictive breach forecasting, live autonomy toggle, and AI postmortems."
+        actions={
+          orchStatus ? (
+            <button type="button" className="btn btn-primary" onClick={handleToggleMode}>
+              {orchStatus.dry_run_mode ? "Mode: SHADOW (Switch to LIVE)" : "Mode: AUTONOMOUS (Switch to SHADOW)"}
+            </button>
+          ) : null
+        }
+      />
 
-      <div className="grid-cards">
+      <AnimatedContent className="grid-cards" distance={45} duration={0.65} stagger={0.08} trigger="mount">
         <div className="card">
           <div className="muted">Autonomy Mode</div>
           <div className="kpi-value" style={{ fontSize: "1.4rem" }}>
@@ -116,8 +115,9 @@ export default function PremiumAgentPage({ addToast, liveTick }) {
           </div>
           <div className="muted">Forecasted SLO / threshold alerts</div>
         </div>
-      </div>
+      </AnimatedContent>
 
+      <AnimatedContent distance={45} duration={0.65} delay={0.12} trigger="mount">
       <div className="card table-wrap" style={{ marginBottom: "1.25rem" }}>
         <h3>SLO Error Budgets &amp; Predictive Breach Forecasting</h3>
         <table>
@@ -199,6 +199,7 @@ export default function PremiumAgentPage({ addToast, liveTick }) {
           </pre>
         )}
       </div>
+      </AnimatedContent>
     </div>
   );
 }

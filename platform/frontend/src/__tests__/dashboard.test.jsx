@@ -5,6 +5,9 @@ import StatusBadge from "../components/StatusBadge";
 import ToastContainer from "../components/ToastContainer";
 import { AuthProvider } from "../hooks/useAuth";
 import { ThemeProvider, useTheme } from "../hooks/useTheme";
+import AboutUsPage from "../pages/AboutUsPage";
+import IncidentsPage from "../pages/IncidentsPage";
+import LandingHeroPage from "../pages/LandingHeroPage";
 import LoginPage from "../pages/LoginPage";
 import OverviewPage from "../pages/OverviewPage";
 import PublicStatusPage from "../pages/PublicStatusPage";
@@ -18,7 +21,10 @@ import AdminUsersPage from "../pages/AdminUsersPage";
 import AdvisorChatbot from "../components/AdvisorChatbot";
 import Layout from "../components/Layout";
 import AnimatedContent from "../components/AnimatedContent";
+import Auth2AdminPanel from "../components/Auth2AdminPanel";
+import MagicBento from "../components/MagicBento";
 import MaskedHeading from "../components/MaskedHeading";
+import PixelCard from "../components/PixelCard";
 import SmoothCursor from "../components/SmoothCursor";
 
 vi.mock("react-chartjs-2", () => ({
@@ -476,7 +482,7 @@ describe("Self-Healing Dashboard UI", () => {
     expect(screen.getByText("http://127.0.0.1:8001/health")).toBeInTheDocument();
   });
 
-  it("renders AdminUrlChecksPage and focused 4-tab Admin sidebar", async () => {
+  it("shows only Admin modules in Admin Panel when authenticated as admin", async () => {
     localStorage.setItem(
       "selfheal_user",
       JSON.stringify({ email: "admin@example.com", role: "admin", full_name: "Admin" })
@@ -490,11 +496,26 @@ describe("Self-Healing Dashboard UI", () => {
         </AuthProvider>
       </ThemeProvider>
     );
-    expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Control Plane" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Governance" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Users & Audits" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Monitoring" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Workspace" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Control Plane" }));
+    expect(screen.getByText("Admin Overview")).toBeInTheDocument();
+    expect(screen.getByText("Applications")).toBeInTheDocument();
+    expect(screen.getByText("Incidents")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Governance" }));
+    expect(screen.getByText("Rules & Policies")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Users & Audits" }));
     expect(screen.getByText("Users & Plans")).toBeInTheDocument();
     expect(screen.getByText("User URL Checks")).toBeInTheDocument();
-    expect(screen.getByText("Incidents")).toBeInTheDocument();
-    expect(screen.queryByText("Rules & Policies")).not.toBeInTheDocument();
+
+    expect(screen.getByTestId("corner-login-widget")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
     unmount();
 
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
@@ -523,26 +544,49 @@ describe("Self-Healing Dashboard UI", () => {
     expect(screen.getByText("100/100")).toBeInTheDocument();
   });
 
-  it("restricts viewer user layout to Check Web App and Buy Premium only", () => {
-    localStorage.setItem(
-      "selfheal_user",
-      JSON.stringify({ email: "user@example.com", role: "viewer", full_name: "Demo User", plan: "free" })
-    );
-    render(
+  it("hides module names on first page / and opens auth-free User Panel inside workspace routes with corner Admin Login", () => {
+    const { unmount } = render(
       <ThemeProvider>
         <AuthProvider>
-          <MemoryRouter>
-            <Layout wsConnected={false} />
+          <MemoryRouter initialEntries={["/"]}>
+            <Layout wsConnected={true} />
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
+    expect(screen.queryByRole("button", { name: "Monitoring" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Workspace" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Admin Login" })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/check"]}>
+            <Layout wsConnected={true} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    expect(screen.queryByRole("button", { name: "Control Plane" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Governance" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Run MAPE-K Cycle")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Monitoring" }));
     expect(screen.getByText("Check Web App")).toBeInTheDocument();
+    expect(screen.getByText("Live Overview")).toBeInTheDocument();
+    expect(screen.getByText("24/7 Monitor")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    expect(screen.getByText("SLA & Alerts")).toBeInTheDocument();
     expect(screen.getByText("Buy Premium")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
-    expect(screen.queryByText("Rules & Policies")).not.toBeInTheDocument();
-    expect(screen.queryByText("Applications")).not.toBeInTheDocument();
-    expect(screen.queryByText("Run MAPE-K Cycle")).not.toBeInTheDocument();
+    expect(screen.getByText("About Us")).toBeInTheDocument();
+
+    const adminBtn = screen.getByRole("button", { name: "Admin Login" });
+    fireEvent.click(adminBtn);
+    expect(screen.getByRole("dialog", { name: /Admin Corner Login/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Admin Sign In" })).toBeInTheDocument();
   });
 
   it("renders UserCheckGuidePage and UserPremiumPlansPage purchase flow", async () => {
@@ -604,12 +648,13 @@ describe("Self-Healing Dashboard UI", () => {
     const { unmount } = render(
       <ThemeProvider>
         <AuthProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={["/check"]}>
             <Layout wsConnected={false} />
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>
     );
+    fireEvent.click(screen.getByRole("button", { name: "Monitoring" }));
     expect(screen.getByText("24/7 Monitor")).toBeInTheDocument();
     unmount();
 
@@ -1110,5 +1155,177 @@ describe("Self-Healing Dashboard UI", () => {
     );
     expect(screen.getByText("HEALX AI")).toBeInTheDocument();
     expect(screen.getByText("Every child animates in turn.")).toBeInTheDocument();
+  });
+
+  it("renders MagicBento grid and handles item click interaction", () => {
+    const onItemClick = vi.fn();
+    const bentoItems = [
+      {
+        label: "Telemetry",
+        title: "Telemetry Analytics",
+        description: "Real-time CPU, latency, and anomaly scoring across production nodes.",
+        visual: "analytics",
+      },
+      {
+        label: "Self-Healing",
+        title: "Autonomous MAPE-K Loop",
+        description: "Monitor, diagnose, execute remediation, and verify zero-downtime recovery.",
+        visual: "automation",
+        colSpan: 2,
+        rowSpan: 2,
+      },
+    ];
+    const { container } = render(
+      <MagicBento
+        items={bentoItems}
+        theme="dark"
+        columns={4}
+        enableBorderGlow
+        enableSpotlight
+        enableStars
+        clickEffect
+        onItemClick={onItemClick}
+      />
+    );
+    expect(container.querySelector(".magic-bento")).toBeInTheDocument();
+    expect(screen.getByText("Telemetry Analytics")).toBeInTheDocument();
+    expect(screen.getByText("Autonomous MAPE-K Loop")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Telemetry Analytics/i }));
+    expect(onItemClick).toHaveBeenCalledTimes(1);
+    expect(onItemClick).toHaveBeenCalledWith(expect.objectContaining({ title: "Telemetry Analytics" }), 0);
+  });
+
+  it("renders PixelCard with canvas overlay for payment modules", () => {
+    const { container } = render(
+      <PixelCard
+        colors={["#f8fafc", "#f1f5f9", "#cbd5e1"]}
+        glowColor="#cbd5e1"
+        shape="square"
+        origin="center"
+        opacity={0.35}
+        fade={0.7}
+        theme="dark"
+      >
+        <div>Pro Payment Plan</div>
+      </PixelCard>
+    );
+    expect(container.querySelector(".pixel-card")).toBeInTheDocument();
+    expect(container.querySelector(".pixel-card-canvas")).toBeInTheDocument();
+    expect(screen.getByText("Pro Payment Plan")).toBeInTheDocument();
+  });
+
+  it("renders Hero14 first page with inline capture and Enter Workspace popup", () => {
+    render(
+      <MemoryRouter>
+        <LandingHeroPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("region", { name: /HEALX AI landing hero/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("Live telemetry analytics preview")).toBeInTheDocument();
+    const input = screen.getByLabelText("Work email or workspace handle");
+    fireEvent.change(input, { target: { value: "ops@acme.io" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enter Platform/i }));
+    const dialog = screen.getByRole("dialog", { name: /Enter HEALX AI Workspace/i });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("ops@acme.io");
+    expect(screen.getByRole("button", { name: /Start Website Health Inspection/i })).toBeInTheDocument();
+  });
+
+  it("renders Auth2AdminPanel split sign-in with OAuth buttons and authenticates admin", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/api/auth/providers")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ google_enabled: false, dev_google_auth_enabled: true }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            access_token: "admin-auth2-jwt",
+            email: "admin@healx.ai",
+            role: "admin",
+            full_name: "Platform Admin",
+            plan: "enterprise",
+          }),
+      };
+    });
+
+    const onSuccess = vi.fn();
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <Auth2AdminPanel onSuccess={onSuccess} />
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("heading", { name: "Admin Sign In" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Google SSO/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /GitHub SSO/i })).toBeInTheDocument();
+    expect(screen.getByText("ZERO-TRUST ADMIN PLANE")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Admin Email"), { target: { value: "admin@healx.ai" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "pratik0209" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sign In to Admin Panel/i }));
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+    });
+    expect(localStorage.getItem("selfheal_token")).toBe("admin-auth2-jwt");
+  });
+
+  it("renders AboutUsPage with Contact 2 company info and inquiry submission", () => {
+    const addToast = vi.fn();
+    render(
+      <ThemeProvider>
+        <AboutUsPage addToast={addToast} />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/A\s*b\s*o\s*u\s*t/i);
+    expect(screen.getByText("COMPANY INFORMATION")).toBeInTheDocument();
+    expect(screen.getByText("pratikkisave@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("github.com/pratikkisave/webheal")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Your Name"), { target: { value: "Aarav Shah" } });
+    fireEvent.change(screen.getByLabelText("Work Email"), { target: { value: "aarav@acme.io" } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Need 24/7 Docker failover monitoring for 12 services." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send Message/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Message Received");
+    expect(screen.getByRole("status")).toHaveTextContent("aarav@acme.io");
+    expect(addToast).toHaveBeenCalledWith(
+      "Inquiry Sent",
+      expect.stringContaining("aarav@acme.io"),
+      "success"
+    );
+  });
+
+  it("opens Navigation2 mobile glass drawer and displays User Panel cards cleanly", () => {
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/check"]}>
+            <Layout wsConnected={true} />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    const toggle = screen.getByRole("button", { name: "Toggle mobile navigation" });
+    fireEvent.click(toggle);
+
+    const drawer = screen.getByRole("dialog", { name: "Mobile navigation drawer" });
+    expect(drawer).toBeInTheDocument();
+    expect(drawer).toHaveTextContent("Check Web App");
+    expect(drawer).toHaveTextContent("Buy Premium");
+    expect(drawer).toHaveTextContent("About Us");
+    expect(drawer).not.toHaveTextContent("Rules & Policies");
   });
 });

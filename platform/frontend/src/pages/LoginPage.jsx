@@ -43,12 +43,12 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginPage({ addToast, embedded = false, onClose, onSuccess }) {
+export default function LoginPage({ addToast, embedded = false, adminOnly = false, onClose, onSuccess }) {
   const { login, loginWithGoogle } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [portal, setPortal] = useState("user"); // "user" | "admin"
+  const [portal, setPortal] = useState(adminOnly ? "admin" : "user"); // "user" | "admin"
   const [userAuthMode, setUserAuthMode] = useState("login"); // "login" | "register"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -251,26 +251,28 @@ export default function LoginPage({ addToast, embedded = false, onClose, onSucce
           </div>
         </div>
 
-        <div className="segmented-tabs" role="tablist" aria-label="Portal selection">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isUser}
-            className={`segmented-tab${isUser ? " active" : ""}`}
-            onClick={() => selectPortal("user")}
-          >
-            User
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isUser}
-            className={`segmented-tab${!isUser ? " active" : ""}`}
-            onClick={() => selectPortal("admin")}
-          >
-            Admin
-          </button>
-        </div>
+        {!adminOnly && (
+          <div className="segmented-tabs" role="tablist" aria-label="Portal selection">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isUser}
+              className={`segmented-tab${isUser ? " active" : ""}`}
+              onClick={() => selectPortal("user")}
+            >
+              User
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isUser}
+              className={`segmented-tab${!isUser ? " active" : ""}`}
+              onClick={() => selectPortal("admin")}
+            >
+              Admin
+            </button>
+          </div>
+        )}
 
         {isUser && (
           <div className="segmented-tabs" role="tablist" aria-label="User auth mode">

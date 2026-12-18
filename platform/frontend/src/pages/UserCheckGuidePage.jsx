@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import MagicBento from "../components/MagicBento";
 import MaskedHeading from "../components/MaskedHeading";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
+import { useTheme } from "../hooks/useTheme";
 
 const HOW_IT_WORKS = [
   {
@@ -30,7 +32,58 @@ const PROBE_PRESETS = [
   { label: "Platform API Health (:8000)", url: "http://127.0.0.1:8000/health" },
 ];
 
+const HEALX_BENTO_ITEMS = [
+  {
+    label: "Telemetry",
+    title: "Telemetry Analytics",
+    description: "Real-time CPU, latency, and anomaly scoring across production nodes.",
+    visual: "analytics",
+    route: "/overview",
+  },
+  {
+    label: "Command Center",
+    title: "Unified Dashboard",
+    description: "Monitor availability, MTTD, and recovery velocity in one console.",
+    visual: "dashboard",
+    route: "/overview",
+  },
+  {
+    label: "Incident Copilot",
+    title: "AI Root-Cause Triage",
+    description: "Gemini-assisted SRE playbooks pinpoint deep failures automatically.",
+    visual: "collaboration",
+    colSpan: 2,
+    rowSpan: 2,
+    route: "/monitor",
+  },
+  {
+    label: "Self-Healing",
+    title: "Autonomous MAPE-K Loop",
+    description: "Monitor, diagnose, execute remediation, and verify zero-downtime recovery.",
+    visual: "automation",
+    colSpan: 2,
+    rowSpan: 2,
+    route: "/overview",
+  },
+  {
+    label: "Ecosystem",
+    title: "Stack Integration",
+    description: "Connect Email, Slack webhooks, Telegram alerts, and public status badges.",
+    visual: "integration",
+    route: "/user-reports",
+  },
+  {
+    label: "Governance",
+    title: "Enterprise Security",
+    description: "Role-based JWT auth and OTP email verification for destructive actions.",
+    visual: "security",
+    route: "/upgrade",
+  },
+];
+
 export default function UserCheckGuidePage({ addToast }) {
+  const navigate = useNavigate();
+  const { theme = "dark" } = useTheme() || {};
   const { user, plan } = useAuth();
   const [url, setUrl] = useState(
     () => localStorage.getItem("selfheal_default_probe_url") || "http://127.0.0.1:8001"
@@ -171,6 +224,46 @@ export default function UserCheckGuidePage({ addToast }) {
           </div>
         ))}
       </AnimatedContent>
+
+      <section style={{ marginBottom: "1.35rem" }} aria-label="HEALX AI Architecture Showcase">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            marginBottom: "0.75rem",
+          }}
+        >
+          <div>
+            <span className="eyebrow">Autonomous Architecture</span>
+            <h2 style={{ margin: "0.2rem 0 0", fontSize: "1.2rem" }}>
+              HEALX AI Self-Healing Capabilities
+            </h2>
+          </div>
+          <span className="muted" style={{ fontSize: "0.85rem" }}>
+            Click any module to open its live workspace or plan controls
+          </span>
+        </div>
+
+        <MagicBento
+          items={HEALX_BENTO_ITEMS}
+          columns={4}
+          rowHeight={190}
+          gap={12}
+          radius={16}
+          theme={theme === "light" ? "light" : "dark"}
+          enableBorderGlow
+          enableSpotlight
+          spotlightRadius={300}
+          enableStars
+          clickEffect
+          onItemClick={(item) => {
+            if (item?.route) navigate(item.route);
+          }}
+        />
+      </section>
 
       <div className="card" style={{ marginBottom: "1.25rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>

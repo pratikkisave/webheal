@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { FaultDistributionChart, RecoveryComparisonChart } from "../charts/ReportCharts";
+import AnimatedContent from "../components/AnimatedContent";
 import AnimatedNumber from "../components/AnimatedNumber";
+import ModuleHero from "../components/ModuleHero";
 
 export default function ReportsPage({ liveTick }) {
   const [summary, setSummary] = useState(null);
@@ -12,14 +14,13 @@ export default function ReportsPage({ liveTick }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Reliability &amp; Self-Healing Reports</h1>
-          <div className="muted">Availability, MTTD, MTTR, auto-recovery rate, and manual vs automatic comparison</div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • RELIABILITY ANALYTICS"
+        title="Reliability Reports"
+        subtitle="Availability SLA, average MTTD, average MTTR, auto-recovery rate, and manual vs automatic remediation comparisons."
+      />
 
-      <div className="grid-cards">
+      <AnimatedContent className="grid-cards" distance={45} duration={0.65} stagger={0.08} trigger="mount">
         <div className="card">
           <div className="muted">Availability</div>
           <div className="kpi-value">
@@ -47,8 +48,9 @@ export default function ReportsPage({ liveTick }) {
             Resolved: {summary?.resolved_incidents ?? 0} | Escalated: {summary?.escalated_incidents ?? 0}
           </div>
         </div>
-      </div>
+      </AnimatedContent>
 
+      <AnimatedContent distance={45} duration={0.65} delay={0.12} trigger="mount">
       <div className="grid-charts">
         <div className="card">
           <h3>Manual vs Automatic Recovery MTTR (seconds)</h3>
@@ -96,6 +98,7 @@ export default function ReportsPage({ liveTick }) {
           </tbody>
         </table>
       </div>
+      </AnimatedContent>
     </div>
   );
 }

@@ -1,4 +1,8 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL ||
+  (typeof window !== "undefined" && window.location?.hostname
+    ? `${window.location.protocol === "https:" ? "https:" : "http:"}//${window.location.hostname}:8000`
+    : "http://127.0.0.1:8000");
 
 export function getToken() {
   return localStorage.getItem("selfheal_token");
@@ -104,7 +108,7 @@ export const api = {
     }),
 
   probeUrl: (url) =>
-    request(getToken() ? "/api/probe/url" : "/api/public/probe", {
+    request("/api/probe/url", {
       method: "POST",
       body: JSON.stringify({ url }),
     }),
@@ -152,6 +156,7 @@ export const api = {
   getPublicStatus: (slug) => request(`/api/public/status/${slug}`),
 
   getMe: () => request("/api/auth/me"),
+  getUserProfile: () => request("/api/user/profile"),
   updateUserProfile: (full_name) =>
     request("/api/user/profile", {
       method: "PATCH",

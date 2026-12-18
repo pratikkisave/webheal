@@ -98,6 +98,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -105,6 +111,7 @@ body {
   color: var(--text-primary);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -124,6 +131,7 @@ code {
 
 .app-shell {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
@@ -298,7 +306,7 @@ code {
 
 .grid-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
@@ -501,8 +509,13 @@ label {
   align-items: end;
 }
 
+.form-span-2 {
+  grid-column: span 2;
+}
+
 .table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -1131,6 +1144,66 @@ pre.json-box {
   min-height: 76px;
 }
 
+.healx-module-hero {
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.healx-hero-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.healx-module-hero-title {
+  min-height: 52px;
+}
+
+.nav-group-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0.55rem 0.65rem 0.25rem;
+}
+
+.corner-auth-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.corner-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  font-size: 0.78rem;
+}
+
+.corner-login-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(400px, calc(100vw - 24px));
+  max-height: 85vh;
+  overflow-y: auto;
+  z-index: 120;
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.55);
+  border-radius: 12px;
+}
+
+.sidebar {
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
 @media (max-width: 860px) {
   .app-shell {
     flex-direction: column;
@@ -1143,6 +1216,81 @@ pre.json-box {
   .nav-list {
     flex-direction: row;
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .page-content {
+    padding: 0.9rem;
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+  .card {
+    padding: 0.95rem;
+  }
+  .healx-hero,
+  .healx-module-hero {
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  .healx-module-hero-title {
+    min-height: 40px;
+  }
+  .grid-cards {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-span-2 {
+    grid-column: span 1;
+  }
+  .kpi-value {
+    font-size: 1.55rem;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn:not(.btn-sm) {
+    min-height: 42px;
+  }
+  .advisor-fab {
+    right: 0.85rem;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+  }
+  .advisor-panel {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    max-height: 76dvh;
+  }
+  .toast-stack {
+    top: auto;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+  }
+  .drawer-panel {
+    width: 100vw;
+    height: 100dvh;
+  }
+  .command-modal,
+  .google-chooser-modal {
+    width: 100%;
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+  .corner-auth-pill {
+    display: none;
   }
 }
 

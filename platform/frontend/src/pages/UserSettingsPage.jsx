@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
@@ -40,7 +42,7 @@ export default function UserSettingsPage({ addToast }) {
 
   useEffect(() => {
     api
-      .getMe()
+      .getUserProfile()
       .then((res) => {
         if (res) {
           setMe(res);
@@ -137,19 +139,19 @@ export default function UserSettingsPage({ addToast }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>User Account Settings</h1>
-          <div className="muted">
-            Manage profile identity, password security, OTP email &amp; alert routing, and workspace preferences
+      <ModuleHero
+        badge="HEALX AI • WORKSPACE SETTINGS"
+        title="Settings"
+        subtitle="Manage profile identity, password security, OTP email and alert routing, and local workspace preferences."
+        actions={
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <StatusBadge value={`PLAN: ${plan}`} />
+            <StatusBadge value={authProvider} />
           </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <StatusBadge value={`PLAN: ${plan}`} />
-          <StatusBadge value={authProvider} />
-        </div>
-      </div>
+        }
+      />
 
+      <AnimatedContent distance={40} duration={0.65} trigger="mount">
       <div className="filter-bar">
         <div className="chip-group" role="tablist" aria-label="User settings sections">
           {[
@@ -419,6 +421,7 @@ export default function UserSettingsPage({ addToast }) {
           </form>
         </div>
       )}
+      </AnimatedContent>
     </div>
   );
 }

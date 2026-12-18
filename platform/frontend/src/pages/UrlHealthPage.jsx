@@ -71,7 +71,7 @@ export default function UrlHealthPage({ addToast }) {
       <div className="card" style={{ marginBottom: "1.25rem" }}>
         <h3>Check Web Application Health via URL</h3>
         <form onSubmit={handleProbe} className="form-grid">
-          <div style={{ gridColumn: "span 2" }}>
+          <div className="form-span-2">
             <label htmlFor="probeUrl">Web Application URL</label>
             <input
               id="probeUrl"

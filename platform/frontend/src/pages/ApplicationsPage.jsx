@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import AnimatedContent from "../components/AnimatedContent";
+import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
-import { useAuth } from "../hooks/useAuth";
 
 export default function ApplicationsPage({ addToast }) {
-  const { isAdmin } = useAuth();
   const [apps, setApps] = useState([]);
   const [form, setForm] = useState({
     name: "",
@@ -61,14 +61,13 @@ export default function ApplicationsPage({ addToast }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1>Applications</h1>
-          <div className="muted">Register or remove monitored web services and trigger manual recovery</div>
-        </div>
-      </div>
+      <ModuleHero
+        badge="HEALX AI • CONTAINER FLEET"
+        title="Applications"
+        subtitle="Register or remove monitored web services, inspect availability, and execute manual recovery controls."
+      />
 
-      {isAdmin && (
+      <AnimatedContent distance={45} duration={0.65} stagger={0.09} trigger="mount">
         <div className="card" style={{ marginBottom: "1.25rem" }}>
           <h3>Register Target Application</h3>
           <form onSubmit={handleCreate} className="form-grid">
@@ -112,36 +111,34 @@ export default function ApplicationsPage({ addToast }) {
             <button type="submit" className="btn btn-primary">Register App</button>
           </form>
         </div>
-      )}
 
-      <div className="card table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Container</th>
-              <th>Health URL</th>
-              <th>Status</th>
-              <th>Availability</th>
-              {isAdmin && <th>Operations</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {apps.length === 0 ? (
+        <div className="card table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={isAdmin ? 7 : 6} className="muted">No applications registered.</td>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Container</th>
+                <th>Health URL</th>
+                <th>Status</th>
+                <th>Availability</th>
+                <th>Operations</th>
               </tr>
-            ) : (
-              apps.map((app) => (
-                <tr key={app.id}>
-                  <td>#{app.id}</td>
-                  <td><strong>{app.name}</strong></td>
-                  <td><code>{app.container_name}</code></td>
-                  <td>{app.health_url}</td>
-                  <td><StatusBadge value={app.status} /></td>
-                  <td>{app.availability_percent}%</td>
-                  {isAdmin && (
+            </thead>
+            <tbody>
+              {apps.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="muted">No applications registered.</td>
+                </tr>
+              ) : (
+                apps.map((app) => (
+                  <tr key={app.id}>
+                    <td>#{app.id}</td>
+                    <td><strong>{app.name}</strong></td>
+                    <td><code>{app.container_name}</code></td>
+                    <td>{app.health_url}</td>
+                    <td><StatusBadge value={app.status} /></td>
+                    <td>{app.availability_percent}%</td>
                     <td style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
                       <button
                         type="button"
@@ -172,13 +169,13 @@ export default function ApplicationsPage({ addToast }) {
                         Remove
                       </button>
                     </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </AnimatedContent>
     </div>
   );
 }
