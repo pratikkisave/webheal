@@ -6,7 +6,7 @@ import Hero14 from "../components/Hero14";
 export default function LandingHeroPage({ addToast }) {
   const navigate = useNavigate();
   const [enterOpen, setEnterOpen] = useState(false);
-  const [capturedEmail, setCapturedEmail] = useState("");
+  const [capturedInput, setCapturedInput] = useState("");
 
   useEffect(() => {
     if (!enterOpen) return undefined;
@@ -18,10 +18,15 @@ export default function LandingHeroPage({ addToast }) {
   }, [enterOpen]);
 
   function openEnterPopup(val = "") {
-    if (val) {
-      setCapturedEmail(val);
-      localStorage.setItem("healx_workspace_email", val);
-      addToast?.("Workspace Ready", `Prepared HEALX AI session for ${val}`, "success");
+    const cleaned = val.trim();
+    if (cleaned) {
+      setCapturedInput(cleaned);
+      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+        localStorage.setItem("selfheal_default_probe_url", cleaned);
+      } else {
+        localStorage.setItem("healx_workspace_email", cleaned);
+      }
+      addToast?.("Workspace Ready", `Prepared HEALX AI session for ${cleaned}`, "success");
     }
     setEnterOpen(true);
   }
@@ -32,11 +37,8 @@ export default function LandingHeroPage({ addToast }) {
   }
 
   return (
-    <div style={{ minHeight: "calc(100vh - 110px)", display: "flex", alignItems: "center" }}>
-      <Hero14
-        onSubmitCapture={(val) => openEnterPopup(val)}
-        onQuickEnter={(val) => openEnterPopup(val)}
-      />
+    <div style={{ minHeight: "calc(100dvh - 120px)", display: "flex", alignItems: "center" }}>
+      <Hero14 onSubmitCapture={(val) => openEnterPopup(val)} />
 
       {enterOpen &&
         createPortal(
@@ -67,16 +69,16 @@ export default function LandingHeroPage({ addToast }) {
                 </button>
               </div>
 
-              <h2 style={{ margin: "0.25rem 0 0.4rem", fontSize: "1.45rem" }}>
-                Enter HEALX AI Platform
+              <h2 style={{ margin: "0.25rem 0 0.4rem", fontSize: "1.4rem" }}>
+                Enter HEALX AI Workspace
               </h2>
-              <p className="muted" style={{ marginTop: 0, marginBottom: "1.15rem" }}>
-                {capturedEmail
-                  ? `Workspace initialized for ${capturedEmail}. Launch any self-healing capability below without authentication.`
-                  : "Launch straight into the autonomous monitoring workspace—zero sign-in required."}
+              <p className="muted" style={{ marginTop: 0, marginBottom: "1.15rem", fontSize: "0.9rem" }}>
+                {capturedInput
+                  ? `Ready for ${capturedInput}. Choose where to begin without signing in.`
+                  : "Start immediately—no account or sign-in required."}
               </p>
 
-              <div style={{ display: "grid", gap: "0.65rem" }}>
+              <div style={{ display: "grid", gap: "0.6rem" }}>
                 <button
                   type="button"
                   className="btn btn-primary"
