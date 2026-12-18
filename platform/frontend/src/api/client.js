@@ -170,6 +170,17 @@ export const api = {
 
   getAdminUsers: () => request("/api/admin/users"),
   getAdminUrlChecks: () => request("/api/admin/url-checks"),
+  submitContact: (payload) =>
+    request("/api/public/contact", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getAdminInquiries: () => request("/api/admin/inquiries"),
+  updateAdminInquiry: (id, payload) =>
+    request(`/api/admin/inquiries/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 
   getAdvisorStatus: () => request("/api/advisor/status"),
   updateAiSettings: (gemini_api_key, gemini_model = "gemini-2.5-flash") =>
