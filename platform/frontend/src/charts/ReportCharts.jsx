@@ -5,8 +5,8 @@ import { useTheme } from "../hooks/useTheme";
 export function RecoveryComparisonChart({ comparison }) {
   const { theme } = useTheme();
   const isDark = theme !== "light";
-  const tickColor = isDark ? "#a1a1aa" : "#52525b";
-  const gridColor = isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(9, 9, 11, 0.08)";
+  const tickColor = "#475569";
+  const gridColor = "rgba(99, 102, 241, 0.12)";
 
   const autoVal = comparison?.automatic_avg_mttr_seconds ?? 0;
   const manualVal = comparison?.manual_avg_mttr_seconds ?? 300;
@@ -17,7 +17,7 @@ export function RecoveryComparisonChart({ comparison }) {
       {
         label: "Mean Time To Recover (seconds)",
         data: [autoVal, manualVal],
-        backgroundColor: isDark ? ["#fafafa", "#52525b"] : ["#09090b", "#a1a1aa"],
+        backgroundColor: ["#4f46e5", "#94a3b8"],
         borderRadius: 6,
       },
     ],
@@ -44,8 +44,8 @@ export function RecoveryComparisonChart({ comparison }) {
 export function ActionSuccessChart({ actionStats = [] }) {
   const { theme } = useTheme();
   const isDark = theme !== "light";
-  const tickColor = isDark ? "#a1a1aa" : "#52525b";
-  const gridColor = isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(9, 9, 11, 0.08)";
+  const tickColor = "#475569";
+  const gridColor = "rgba(99, 102, 241, 0.12)";
 
   const data = {
     labels: actionStats.map((a) => a.action_name),
@@ -53,7 +53,7 @@ export function ActionSuccessChart({ actionStats = [] }) {
       {
         label: "Verified Success Rate %",
         data: actionStats.map((a) => a.success_rate_percent),
-        backgroundColor: isDark ? "#e4e4e7" : "#18181b",
+        backgroundColor: "#6366f1",
         borderRadius: 6,
       },
     ],
@@ -80,7 +80,7 @@ export function ActionSuccessChart({ actionStats = [] }) {
 export function FaultDistributionChart({ distribution = {} }) {
   const { theme } = useTheme();
   const isDark = theme !== "light";
-  const tickColor = isDark ? "#a1a1aa" : "#52525b";
+  const tickColor = "#475569";
   const keys = Object.keys(distribution);
   const values = Object.values(distribution);
 
@@ -93,10 +93,8 @@ export function FaultDistributionChart({ distribution = {} }) {
     datasets: [
       {
         data: values,
-        backgroundColor: isDark
-          ? ["#fafafa", "#d4d4d8", "#a1a1aa", "#71717a", "#52525b", "#3f3f46"]
-          : ["#09090b", "#27272a", "#52525b", "#71717a", "#a1a1aa", "#d4d4d8"],
-        borderColor: isDark ? "#121216" : "#ffffff",
+        backgroundColor: ["#4f46e5", "#0ea5e9", "#8b5cf6", "#10b981", "#f59e0b", "#ec4899"],
+        borderColor: "#ffffff",
         borderWidth: 2,
       },
     ],
