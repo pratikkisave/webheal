@@ -6,10 +6,10 @@ export default function TelemetryCharts({ samples = [] }) {
   const { theme } = useTheme();
   const isDark = theme !== "light";
 
-  const primaryStroke = isDark ? "#fafafa" : "#09090b";
-  const secondaryStroke = isDark ? "#71717a" : "#71717a";
-  const tickColor = isDark ? "#a1a1aa" : "#52525b";
-  const gridColor = isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(9, 9, 11, 0.08)";
+  const primaryStroke = "#4f46e5";
+  const secondaryStroke = "#0ea5e9";
+  const tickColor = "#475569";
+  const gridColor = "rgba(99, 102, 241, 0.12)";
 
   const baseOptions = {
     responsive: true,

@@ -1,12 +1,28 @@
 .contact2 {
+  --bg-card: #ffffff;
+  --bg-elevated: #eef2ff;
+  --bg-input: #ffffff;
+  --border: rgba(99, 102, 241, 0.2);
+  --border-strong: rgba(79, 70, 229, 0.36);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   gap: clamp(1.25rem, 3vw, 2.5rem);
   padding: clamp(1.25rem, 2.5vw, 2rem);
   border-radius: 18px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-card);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--surface-model-border);
+  background: var(--surface-model);
+  color: var(--text-primary);
+  box-shadow: var(--surface-model-shadow);
+}
+
+.contact2 h2 {
+  background: linear-gradient(125deg, #1d4ed8 0%, #4f46e5 55%, #0d9488 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @media (max-width: 860px) {
