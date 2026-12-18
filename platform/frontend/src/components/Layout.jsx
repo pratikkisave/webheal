@@ -14,18 +14,21 @@ const USER_NAV_GROUPS = [
       {
         to: "/check",
         label: "Check Web App",
+        shortLabel: "Check",
         icon: "probe",
         desc: "Instant live URL health probe & 0–100 diagnostic scoring.",
       },
       {
         to: "/overview",
         label: "Live Overview",
+        shortLabel: "Overview",
         icon: "overview",
         desc: "Real-time availability, CPU, latency & telemetry charts.",
       },
       {
         to: "/monitor",
         label: "24/7 Monitor",
+        shortLabel: "Monitor",
         icon: "probe",
         desc: "Continuous watchers, recovery webhooks & status badges.",
       },
@@ -37,18 +40,21 @@ const USER_NAV_GROUPS = [
       {
         to: "/user-reports",
         label: "SLA & Alerts",
+        shortLabel: "Alerts",
         icon: "reports",
         desc: "Uptime SLA metrics and personal Email/Slack/Telegram channels.",
       },
       {
         to: "/upgrade",
         label: "Buy Premium",
+        shortLabel: "Plans",
         icon: "plan",
         desc: "Interactive plan tiers, billing receipts & instant upgrades.",
       },
       {
         to: "/settings",
         label: "Settings",
+        shortLabel: "Settings",
         icon: "settings",
         desc: "Profile identity, alerts, theme & About Us / company desk.",
       },
@@ -63,6 +69,7 @@ const ADMIN_NAV_GROUPS = [
       {
         to: "/",
         label: "Admin Overview",
+        shortLabel: "Overview",
         icon: "overview",
         end: true,
         desc: "Global availability SLA, MTTD/MTTR KPIs & live event feed.",
@@ -70,18 +77,21 @@ const ADMIN_NAV_GROUPS = [
       {
         to: "/applications",
         label: "Applications",
+        shortLabel: "Apps",
         icon: "overview",
         desc: "Register services and trigger Docker/DB recovery controls.",
       },
       {
         to: "/incidents",
         label: "Incidents",
+        shortLabel: "Incidents",
         icon: "incidents",
         desc: "Fault lifecycle timeline, root-cause evidence & AI triage.",
       },
       {
         to: "/recovery",
         label: "Recovery History",
+        shortLabel: "Recovery",
         icon: "history",
         desc: "Action verification outcomes and effectiveness benchmarks.",
       },
