@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StatusBadge from "../components/StatusBadge";
@@ -438,6 +438,7 @@ describe("Self-Healing Dashboard UI", () => {
     });
     expect(screen.getByText("UP")).toBeInTheDocument();
     expect(screen.getAllByTestId("mock-line-chart")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: /HEALX AI hero banner/i })).toBeInTheDocument();
   });
 
   it("renders UserCheckGuidePage and probes URL health first", async () => {
@@ -629,7 +630,7 @@ describe("Self-Healing Dashboard UI", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByText("How to Check Your Web Application")).toBeInTheDocument();
+    expect(screen.getByText("Check Web Application")).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("Pro Self-Healing")).toBeInTheDocument();
     });
@@ -1122,7 +1123,7 @@ describe("Self-Healing Dashboard UI", () => {
     expect(canvas).toHaveStyle({ pointerEvents: "none", position: "fixed" });
   });
 
-  it("renders HEALX AI MaskedHeading directly on dashboard without auth page gate", () => {
+  it("renders simplified Check Web Application page with Other Models popup", () => {
     render(
       <ThemeProvider>
         <AuthProvider>
@@ -1132,8 +1133,14 @@ describe("Self-Healing Dashboard UI", () => {
         </AuthProvider>
       </ThemeProvider>
     );
-    expect(screen.getByRole("region", { name: /HEALX AI hero banner/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/H\s*E\s*A\s*L\s*X\s*A\s*I/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Check Web Application/i);
+    expect(screen.queryByRole("dialog", { name: /HEALX AI Models & Modules/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Other Models/i }));
+    const dialog = screen.getByRole("dialog", { name: /HEALX AI Models & Modules/i });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText("Autonomous MAPE-K Loop")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Close/i }));
+    expect(screen.queryByRole("dialog", { name: /HEALX AI Models & Modules/i })).not.toBeInTheDocument();
   });
 
   it("renders standalone MaskedHeading component with spotlight and outline", () => {
