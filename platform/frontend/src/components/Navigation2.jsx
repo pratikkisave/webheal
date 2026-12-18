@@ -103,7 +103,39 @@ export default function Navigation2({
   const location = useLocation();
   const [openMenu, setOpenMenu] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 860px)").matches
+      : false
+  );
   const navRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const mq = window.matchMedia("(max-width: 860px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    if (mq.addEventListener) {
+      mq.addEventListener("change", sync);
+      return () => mq.removeEventListener("change", sync);
+    }
+    mq.addListener?.(sync);
+    return () => mq.removeListener?.(sync);
+  }, []);
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const androidDockItems =
+    allNavItems.length > 5
+      ? [
+          allNavItems[0],
+          allNavItems[1],
+          allNavItems[2],
+          allNavItems[allNavItems.length - 2],
+          allNavItems[allNavItems.length - 1],
+        ]
+      : allNavItems;
 
   useEffect(() => {
     setOpenMenu(null);
@@ -132,6 +164,7 @@ export default function Navigation2({
   }, []);
 
   return (
+    <>
     <header className="nav2-wrap" ref={navRef}>
       <div className="nav2-bar">
         <div className="nav2-left">
@@ -346,5 +379,22 @@ export default function Navigation2({
         </div>
       )}
     </header>
+
+    {!hideModuleNav && isMobileViewport && androidDockItems.length > 0 && (
+      <nav className="nav2-bottom-bar" aria-label="Android bottom navigation">
+        {androidDockItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) => `nav2-bottom-tab${isActive ? " active" : ""}`}
+          >
+            <NavIcon kind={item.icon} />
+            <span>{item.shortLabel || item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    )}
+    </>
   );
 }
