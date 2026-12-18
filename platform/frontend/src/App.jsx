@@ -8,7 +8,6 @@ import ToastContainer from "./components/ToastContainer";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { useLiveWebSocket } from "./hooks/useLiveWebSocket";
 import { ThemeProvider } from "./hooks/useTheme";
-import AboutUsPage from "./pages/AboutUsPage";
 import AdminUrlChecksPage from "./pages/AdminUrlChecksPage";
 import AdminUsersPage from "./pages/AdminUsersPage";
 import AlertsSettingsPage from "./pages/AlertsSettingsPage";
@@ -195,7 +194,7 @@ function PlatformApp() {
               />
               <Route path="upgrade" element={<UserPremiumPlansPage addToast={addToast} />} />
               <Route path="settings" element={<UserSettingsPage addToast={addToast} />} />
-              <Route path="about" element={<AboutUsPage addToast={addToast} />} />
+              <Route path="about" element={<UserSettingsPage initialTab="about" addToast={addToast} />} />
             </>
           )}
         </Route>

@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import AnimatedContent from "../components/AnimatedContent";
 import ModuleHero from "../components/ModuleHero";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
+import { AboutUsContent } from "./AboutUsPage";
 
 const DEVICE_GOOGLE_ACCOUNTS_KEY = "selfheal_device_google_accounts";
 const DEFAULT_PROBE_URL_KEY = "selfheal_default_probe_url";
 
-export default function UserSettingsPage({ addToast }) {
+const VALID_TABS = new Set(["profile", "security", "notifications", "preferences", "about"]);
+
+export default function UserSettingsPage({ addToast, initialTab = "profile" }) {
   const { user, plan, updateUserProfile, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isPaid = plan === "pro" || plan === "enterprise";
 
-  const [tab, setTab] = useState("profile"); // "profile" | "security" | "notifications" | "preferences"
+  const requestedTab = searchParams.get("tab") || initialTab;
+  const [tab, setTab] = useState(() =>
+    VALID_TABS.has(requestedTab) ? requestedTab : "profile"
+  );
   const [me, setMe] = useState(null);
   const [fullName, setFullName] = useState(user?.full_name || "");
   const [profileBusy, setProfileBusy] = useState(false);
@@ -39,6 +46,26 @@ export default function UserSettingsPage({ addToast }) {
       return 0;
     }
   });
+
+  useEffect(() => {
+    const queryTab = searchParams.get("tab");
+    if (queryTab && VALID_TABS.has(queryTab)) {
+      setTab(queryTab);
+    } else if (VALID_TABS.has(initialTab) && initialTab !== "profile") {
+      setTab(initialTab);
+    }
+  }, [initialTab, searchParams]);
+
+  function selectTab(nextTab) {
+    setTab(nextTab);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === "profile") {
+      nextParams.delete("tab");
+    } else {
+      nextParams.set("tab", nextTab);
+    }
+    setSearchParams(nextParams, { replace: true });
+  }
 
   useEffect(() => {
     api
@@ -142,7 +169,7 @@ export default function UserSettingsPage({ addToast }) {
       <ModuleHero
         badge="HEALX AI • WORKSPACE SETTINGS"
         title="Settings"
-        subtitle="Manage profile identity, password security, OTP email and alert routing, and local workspace preferences."
+        subtitle="Manage profile identity, password security, OTP email & alert routing, workspace preferences, and About Us / company support."
         actions={
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <StatusBadge value={`PLAN: ${plan}`} />
@@ -159,6 +186,7 @@ export default function UserSettingsPage({ addToast }) {
             { id: "security", label: "Security & Password" },
             { id: "notifications", label: "OTP & Notifications" },
             { id: "preferences", label: "Preferences" },
+            { id: "about", label: "About Us" },
           ].map((item) => (
             <button
               key={item.id}
@@ -166,7 +194,7 @@ export default function UserSettingsPage({ addToast }) {
               role="tab"
               aria-selected={tab === item.id}
               className={`chip-btn${tab === item.id ? " active" : ""}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
             >
               {item.label}
             </button>
@@ -421,6 +449,8 @@ export default function UserSettingsPage({ addToast }) {
           </form>
         </div>
       )}
+
+      {tab === "about" && <AboutUsContent addToast={addToast} />}
       </AnimatedContent>
     </div>
   );

@@ -2,7 +2,7 @@ import AnimatedContent from "../components/AnimatedContent";
 import Contact2 from "../components/Contact2";
 import ModuleHero from "../components/ModuleHero";
 
-const PILLARS = [
+export const ABOUT_PILLARS = [
   {
     tag: "01 • OBSERVE",
     title: "Continuous Health & Telemetry",
@@ -20,24 +20,18 @@ const PILLARS = [
   },
 ];
 
-export default function AboutUsPage({ addToast }) {
+export function AboutUsContent({ addToast }) {
   return (
-    <div>
-      <ModuleHero
-        badge="HEALX AI • ABOUT US"
-        title="About Us"
-        subtitle="Building autonomous self-healing infrastructure that detects, diagnoses, and recovers mission-critical web applications before downtime impacts users."
-      />
-
+    <>
       <AnimatedContent
         className="grid-cards"
-        distance={42}
-        duration={0.65}
-        stagger={0.08}
+        distance={32}
+        duration={0.55}
+        stagger={0.07}
         trigger="mount"
-        style={{ marginBottom: "1.35rem" }}
+        style={{ marginBottom: "1.25rem" }}
       >
-        {PILLARS.map((pillar) => (
+        {ABOUT_PILLARS.map((pillar) => (
           <div key={pillar.tag} className="card">
             <span className="badge">{pillar.tag}</span>
             <h3 style={{ margin: "0.75rem 0 0.4rem" }}>{pillar.title}</h3>
@@ -48,9 +42,22 @@ export default function AboutUsPage({ addToast }) {
         ))}
       </AnimatedContent>
 
-      <AnimatedContent distance={45} duration={0.7} delay={0.1} trigger="mount">
+      <AnimatedContent distance={35} duration={0.6} delay={0.08} trigger="mount">
         <Contact2 addToast={addToast} />
       </AnimatedContent>
+    </>
+  );
+}
+
+export default function AboutUsPage({ addToast }) {
+  return (
+    <div>
+      <ModuleHero
+        badge="HEALX AI • ABOUT US"
+        title="About Us"
+        subtitle="Building autonomous self-healing infrastructure that detects, diagnoses, and recovers mission-critical web applications before downtime impacts users."
+      />
+      <AboutUsContent addToast={addToast} />
     </div>
   );
 }

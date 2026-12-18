@@ -443,8 +443,8 @@ export default function UserCheckGuidePage({ addToast }) {
                   <button type="button" className="btn btn-sm" onClick={() => openModelRoute("/settings")}>
                     Settings
                   </button>
-                  <button type="button" className="btn btn-sm" onClick={() => openModelRoute("/about")}>
-                    Contact Us
+                  <button type="button" className="btn btn-sm" onClick={() => openModelRoute("/settings?tab=about")}>
+                    About Us
                   </button>
                 </div>
               </div>
