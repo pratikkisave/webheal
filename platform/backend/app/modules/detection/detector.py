@@ -8,7 +8,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from prometheus_client import Counter
-from sklearn.ensemble import IsolationForest
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -229,6 +228,8 @@ class FaultDetector:
         # Standardize features across the sliding window + current point so scale differences
         # (e.g. response_time_ms vs error_rate) don't skew isolation trees, and include current
         # in the window so out-of-range spikes are isolated at shallow tree depth.
+        from sklearn.ensemble import IsolationForest
+
         combined = pd.concat([df, current_df], ignore_index=True)
         stds = combined.std().replace(0.0, 1.0)
         scaled = (combined - combined.mean()) / stds
