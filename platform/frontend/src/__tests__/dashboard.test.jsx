@@ -1278,7 +1278,23 @@ describe("Self-Healing Dashboard UI", () => {
     expect(localStorage.getItem("selfheal_token")).toBe("admin-auth2-jwt");
   });
 
-  it("renders AboutUsPage with Contact 2 company info and inquiry submission", () => {
+  it("renders AboutUsPage with Contact 2 company info and inquiry submission", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () =>
+        JSON.stringify({
+          id: 1,
+          ticket_code: "HX-AB12CD",
+          name: "Aarav Shah",
+          email: "aarav@acme.io",
+          topic: "Enterprise Self-Healing",
+          message: "Need 24/7 Docker failover monitoring for 12 services.",
+          status: "OPEN",
+          created_at: new Date().toISOString(),
+        }),
+    });
+
     const addToast = vi.fn();
     render(
       <ThemeProvider>
@@ -1298,11 +1314,13 @@ describe("Self-Healing Dashboard UI", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Send Message/i }));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Message Received");
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Message Received • HX-AB12CD");
+    });
     expect(screen.getByRole("status")).toHaveTextContent("aarav@acme.io");
     expect(addToast).toHaveBeenCalledWith(
       "Inquiry Sent",
-      expect.stringContaining("aarav@acme.io"),
+      expect.stringContaining("HX-AB12CD"),
       "success"
     );
   });
