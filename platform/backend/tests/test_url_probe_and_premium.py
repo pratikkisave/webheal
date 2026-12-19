@@ -502,6 +502,40 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
         json={"gemini_api_key": "", "gemini_model": "gemini-2.5-flash"},
     )
 
+    # Admin configures OpenAI API key -> /api/advisor/status + advisor invokes OpenAI Chat Completions
+    openai_cfg = client.put(
+        "/api/admin/ai-settings",
+        headers=admin_headers,
+        json={"openai_api_key": "sk-proj-fake-test-openai-key", "openai_model": "gpt-4o-mini"},
+    )
+    assert openai_cfg.status_code == 200
+    assert openai_cfg.json()["openai_configured"] is True
+    assert openai_cfg.json()["ai_provider"] == "openai"
+
+    adv_status = client.get("/api/advisor/status", headers=h1)
+    assert adv_status.status_code == 200
+    assert adv_status.json()["openai_configured"] is True
+    assert adv_status.json()["ai_provider"] == "openai"
+
+    with patch(
+        "app.modules.advisor.chatbot.TroubleshootingAdvisor._call_openai",
+        new=AsyncMock(return_value="OpenAI Summary: Restart PostgreSQL and check port 5432."),
+    ):
+        openai_chat = client.post(
+            "/api/advisor/chat",
+            headers=h1,
+            json={"message": "Show exact error", "incident_id": inc_id},
+        )
+        assert openai_chat.status_code == 200
+        assert openai_chat.json()["powered_by"] == "openai:gpt-4o-mini"
+        assert "OpenAI Summary" in openai_chat.json()["reply"]
+
+    client.put(
+        "/api/admin/ai-settings",
+        headers=admin_headers,
+        json={"openai_api_key": "", "openai_model": "gpt-4o-mini"},
+    )
+
     # User 2 does NOT receive User 1's incident context
     chat2 = client.post(
         "/api/advisor/chat",

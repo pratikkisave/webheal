@@ -778,6 +778,31 @@ describe("Self-Healing Dashboard UI", () => {
     expect(screen.getByText("GEMINI")).toBeInTheDocument();
   });
 
+  it("displays OPENAI badge when OpenAI API key is connected", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          openai_configured: true,
+          openai_model: "gpt-4o-mini",
+          gemini_configured: false,
+          ai_configured: true,
+          ai_provider: "openai",
+        }),
+    });
+
+    render(
+      <AuthProvider>
+        <AdvisorChatbot />
+      </AuthProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /AI Error Advisor/i }));
+    await waitFor(() => {
+      expect(screen.getByText("OPENAI")).toBeInTheDocument();
+    });
+  });
+
   it("renders UserReportsAlertsPage and PublicStatusPage", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const u = String(url);
