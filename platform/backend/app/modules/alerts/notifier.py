@@ -87,6 +87,10 @@ class NotificationService:
         """Send an email via SMTP if configured, otherwise return SKIPPED."""
         if not self.settings.smtp_host or not recipient:
             return "SKIPPED", "SMTP host or recipient not configured"
+        if self.settings.smtp_host.endswith(".amazonaws.com") and (
+            not self.settings.smtp_username or not self.settings.smtp_password
+        ):
+            return "SKIPPED", "AWS SES SMTP credentials (SMTP_USERNAME/SMTP_PASSWORD) not configured"
         from_addr = self.settings.smtp_from_email
         if (not from_addr or from_addr.endswith(".local")) and "@" in (self.settings.smtp_username or ""):
             from_addr = self.settings.smtp_username

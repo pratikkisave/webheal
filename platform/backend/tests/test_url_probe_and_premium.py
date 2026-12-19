@@ -657,6 +657,40 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
         app_runtime.notifier.settings.smtp_host = orig_host
         app_runtime.notifier.settings.smtp_username = orig_user
 
+    # AWS SES SMTP endpoint skips cleanly until SMTP credentials are provided, then sends via verified From address
+    orig_pass = app_runtime.notifier.settings.smtp_password
+    orig_from = app_runtime.notifier.settings.smtp_from_email
+    try:
+        app_runtime.notifier.settings.smtp_host = "email-smtp.ap-southeast-2.amazonaws.com"
+        app_runtime.notifier.settings.smtp_username = ""
+        app_runtime.notifier.settings.smtp_password = ""
+        app_runtime.notifier.settings.smtp_from_email = "pratikkisave@gmail.com"
+        skip_status, skip_reason = asyncio.run(
+            app_runtime.notifier._send_email("u1@example.com", "SES Test", "Hello")
+        )
+        assert skip_status == "SKIPPED"
+        assert "SMTP_USERNAME" in (skip_reason or "")
+
+        app_runtime.notifier.settings.smtp_username = "AKIA_TEST_SMTP_USER"
+        app_runtime.notifier.settings.smtp_password = "test_smtp_password"
+        captured_from = []
+
+        async def fake_ses_send(msg, **_kwargs):
+            captured_from.append(msg["From"])
+
+        with patch("app.modules.alerts.notifier.aiosmtplib.send", side_effect=fake_ses_send):
+            ses_status, ses_err = asyncio.run(
+                app_runtime.notifier._send_email("u1@example.com", "SES Test", "Hello")
+            )
+        assert ses_status == "SENT"
+        assert ses_err is None
+        assert captured_from == ["pratikkisave@gmail.com"]
+    finally:
+        app_runtime.notifier.settings.smtp_host = orig_host
+        app_runtime.notifier.settings.smtp_username = orig_user
+        app_runtime.notifier.settings.smtp_password = orig_pass
+        app_runtime.notifier.settings.smtp_from_email = orig_from
+
 
 def test_public_probe_and_public_overview_without_auth(api_client) -> None:
     """HEALX AI public landing routes work without login while keeping private endpoints protected."""
