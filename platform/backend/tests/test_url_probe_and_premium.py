@@ -665,8 +665,8 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
         app_runtime.notifier.settings.smtp_username = ""
         app_runtime.notifier.settings.smtp_password = ""
         app_runtime.notifier.settings.smtp_from_email = "pratikkisave@gmail.com"
-        skip_status, skip_reason = asyncio.run(
-            app_runtime.notifier._send_email("u1@example.com", "SES Test", "Hello")
+        skip_status, skip_reason = await app_runtime.notifier._send_email(
+            "u1@example.com", "SES Test", "Hello"
         )
         assert skip_status == "SKIPPED"
         assert "SMTP_USERNAME" in (skip_reason or "")
@@ -679,8 +679,8 @@ async def test_multi_user_isolation_and_advisor_chatbot(api_client) -> None:
             captured_from.append(msg["From"])
 
         with patch("app.modules.alerts.notifier.aiosmtplib.send", side_effect=fake_ses_send):
-            ses_status, ses_err = asyncio.run(
-                app_runtime.notifier._send_email("u1@example.com", "SES Test", "Hello")
+            ses_status, ses_err = await app_runtime.notifier._send_email(
+                "u1@example.com", "SES Test", "Hello"
             )
         assert ses_status == "SENT"
         assert ses_err is None
