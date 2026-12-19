@@ -55,7 +55,7 @@ PLAYBOOK_SUGGESTIONS: dict[str, list[str]] = {
 
 
 class TroubleshootingAdvisor:
-    """Uses Google Gemini API (with playbook fallback) and exact telemetry/logs to advise users."""
+    """Uses OpenAI or Google Gemini API (with playbook fallback) and telemetry/logs to advise users."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -126,17 +126,15 @@ class TroubleshootingAdvisor:
             "log_lines": log_lines,
         }
 
-    async def _call_gemini(
-        self,
-        api_key: str,
-        model: str,
+    @staticmethod
+    def _build_prompt(
         user_message: str,
-        exact_error: dict[str, Any] | None,
         fault_type: str,
         telemetry_summary: str,
-    ) -> str | None:
-        """Call Google Gemini generateContent REST API and return friendly formatted advice."""
-        prompt = (
+        exact_error: dict[str, Any] | None,
+    ) -> str:
+        """Format shared troubleshooting prompt for external LLM providers."""
+        return (
             "You are a friendly, expert Site Reliability Engineer helping a web application owner "
             "understand and fix a strong error that our automated self-healing agent could not solve.\n\n"
             f"User question: {user_message}\n"
@@ -148,6 +146,60 @@ class TroubleshootingAdvisor:
             "2) 3 concrete, numbered fix steps tailored to the exact error and logs above.\n"
             "Keep the answer concise and easy to follow."
         )
+
+    async def _call_openai(
+        self,
+        api_key: str,
+        model: str,
+        user_message: str,
+        exact_error: dict[str, Any] | None,
+        fault_type: str,
+        telemetry_summary: str,
+    ) -> str | None:
+        """Call OpenAI Chat Completions API and return friendly formatted advice."""
+        prompt = self._build_prompt(user_message, fault_type, telemetry_summary, exact_error)
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    json={
+                        "model": model or "gpt-4o-mini",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are a concise, helpful Site Reliability Engineering advisor.",
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        "temperature": 0.3,
+                        "max_tokens": 500,
+                    },
+                )
+                if resp.status_code != 200:
+                    logger.warning("OpenAI API returned HTTP %s: %s", resp.status_code, resp.text[:250])
+                    return None
+                data = resp.json()
+                choices = data.get("choices") or []
+                if not choices:
+                    return None
+                text = (choices[0].get("message") or {}).get("content", "").strip()
+                return text or None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("OpenAI API request failed: %s", exc)
+            return None
+
+    async def _call_gemini(
+        self,
+        api_key: str,
+        model: str,
+        user_message: str,
+        exact_error: dict[str, Any] | None,
+        fault_type: str,
+        telemetry_summary: str,
+    ) -> str | None:
+        """Call Google Gemini generateContent REST API and return friendly formatted advice."""
+        prompt = self._build_prompt(user_message, fault_type, telemetry_summary, exact_error)
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent"
@@ -274,11 +326,29 @@ class TroubleshootingAdvisor:
                 f"DB={'connected' if latest_sample.db_connected else 'disconnected'}"
             )
 
+        openai_key = (getattr(cfg, "openai_api_key", "") or "").strip()
+        openai_model = (getattr(cfg, "openai_model", "gpt-4o-mini") or "gpt-4o-mini").strip()
         gemini_key = (cfg.gemini_api_key or "").strip()
+        if not openai_key and gemini_key.startswith("sk-"):
+            openai_key = gemini_key
+            gemini_key = ""
+
         powered_by = "builtin-advisor"
         reply_text: str | None = None
 
-        if gemini_key:
+        if openai_key:
+            reply_text = await self._call_openai(
+                api_key=openai_key,
+                model=openai_model,
+                user_message=message,
+                exact_error=exact_error,
+                fault_type=fault_type,
+                telemetry_summary=telemetry_summary,
+            )
+            if reply_text:
+                powered_by = f"openai:{openai_model}"
+
+        if not reply_text and gemini_key:
             reply_text = await self._call_gemini(
                 api_key=gemini_key,
                 model=cfg.gemini_model,
@@ -314,6 +384,9 @@ class TroubleshootingAdvisor:
             "escalated_count": len(escalated_incidents),
             "powered_by": powered_by,
             "gemini_configured": bool(gemini_key),
+            "openai_configured": bool(openai_key),
+            "ai_configured": bool(openai_key or gemini_key),
+            "ai_provider": "openai" if openai_key else ("gemini" if gemini_key else "local"),
             "exact_error": exact_error,
             "reply": reply_text,
             "suggestions": suggestions,
