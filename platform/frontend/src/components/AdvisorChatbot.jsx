@@ -14,7 +14,7 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [geminiReady, setGeminiReady] = useState(false);
+  const [aiProvider, setAiProvider] = useState("local");
   const [showKeyForm, setShowKeyForm] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [messages, setMessages] = useState([
@@ -26,11 +26,24 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
     },
   ]);
 
+  function syncProvider(data) {
+    if (!data) return;
+    if (data.ai_provider) {
+      setAiProvider(data.ai_provider);
+    } else if (data.openai_configured) {
+      setAiProvider("openai");
+    } else if (data.gemini_configured) {
+      setAiProvider("gemini");
+    } else {
+      setAiProvider("local");
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
     api
       .getAdvisorStatus()
-      .then((s) => setGeminiReady(Boolean(s.gemini_configured)))
+      .then((s) => syncProvider(s))
       .catch(() => {});
   }, [open]);
 
@@ -45,7 +58,7 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
         incident_id: incidentId,
         app_id: appId,
       });
-      setGeminiReady(Boolean(res.gemini_configured));
+      syncProvider(res);
       setMessages((prev) => [
         ...prev,
         {
@@ -87,25 +100,30 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
     e.preventDefault();
     try {
       const res = await api.updateAiSettings(apiKeyInput);
-      setGeminiReady(Boolean(res.gemini_configured));
+      syncProvider(res);
       setApiKeyInput("");
       setShowKeyForm(false);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          text: res.gemini_configured
+          text: res.openai_configured
+            ? `OpenAI (${res.openai_model}) is now connected!`
+            : res.gemini_configured
             ? `Gemini AI (${res.gemini_model}) is now connected!`
-            : "Gemini key cleared; using built-in advisor.",
+            : "AI key cleared; using built-in advisor.",
         },
       ]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", text: `Failed to save Gemini key: ${err.message}` },
+        { role: "assistant", text: `Failed to save AI key: ${err.message}` },
       ]);
     }
   }
+
+  const aiReady = aiProvider !== "local";
+  const badgeText = aiProvider === "openai" ? "OPENAI" : aiProvider === "gemini" ? "GEMINI" : "LOCAL";
 
   return (
     <>
@@ -116,7 +134,7 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
               <span className="brand-dot is-live" />
               <strong style={{ fontSize: "0.88rem" }}>AI Error Advisor</strong>
               <span className="badge" style={{ fontSize: "0.66rem" }}>
-                {geminiReady ? "GEMINI" : "LOCAL"}
+                {badgeText}
               </span>
             </div>
             <div style={{ display: "flex", gap: "0.35rem" }}>
@@ -126,7 +144,7 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
                   className="btn btn-sm"
                   onClick={() => setShowKeyForm((v) => !v)}
                 >
-                  {geminiReady ? "Key ✓" : "Set Gemini Key"}
+                  {aiReady ? "Key ✓" : "Set AI Key"}
                 </button>
               )}
               <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>
@@ -147,8 +165,8 @@ export default function AdvisorChatbot({ externalRequest, onClearExternal }) {
             >
               <input
                 type="password"
-                aria-label="Gemini API Key"
-                placeholder="Paste GEMINI_API_KEY..."
+                aria-label="AI API Key"
+                placeholder="Paste OPENAI or GEMINI API key..."
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
               />

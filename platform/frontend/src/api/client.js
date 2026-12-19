@@ -183,11 +183,18 @@ export const api = {
     }),
 
   getAdvisorStatus: () => request("/api/advisor/status"),
-  updateAiSettings: (gemini_api_key, gemini_model = "gemini-2.5-flash") =>
-    request("/api/admin/ai-settings", {
+  updateAiSettings: (apiKey, model = "") => {
+    const trimmed = String(apiKey || "").trim();
+    const isOpenAi = trimmed.startsWith("sk-");
+    return request("/api/admin/ai-settings", {
       method: "PUT",
-      body: JSON.stringify({ gemini_api_key, gemini_model }),
-    }),
+      body: JSON.stringify(
+        isOpenAi
+          ? { openai_api_key: trimmed, openai_model: model || "gpt-4o-mini" }
+          : { gemini_api_key: trimmed, gemini_model: model || "gemini-2.5-flash" }
+      ),
+    });
+  },
   askAdvisor: (payload) =>
     request("/api/advisor/chat", {
       method: "POST",

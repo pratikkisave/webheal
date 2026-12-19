@@ -1457,10 +1457,12 @@ class AdvisorChatRequest(BaseModel):
 
 
 class AiSettingsUpdateRequest(BaseModel):
-    """Admin payload to configure Gemini API key and model at runtime."""
+    """Admin payload to configure OpenAI or Gemini API key and model at runtime."""
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
 
 
 @router.get("/api/user/apps")
@@ -2634,16 +2636,26 @@ async def update_admin_inquiry(
 # ---------- AI Troubleshooting Advisor Chatbot ----------
 
 
+def _advisor_status_payload(settings_obj: Any) -> dict[str, Any]:
+    openai_configured = bool((getattr(settings_obj, "openai_api_key", "") or "").strip())
+    gemini_configured = bool((getattr(settings_obj, "gemini_api_key", "") or "").strip())
+    return {
+        "gemini_configured": gemini_configured,
+        "gemini_model": settings_obj.gemini_model,
+        "openai_configured": openai_configured,
+        "openai_model": getattr(settings_obj, "openai_model", "gpt-4o-mini"),
+        "ai_configured": openai_configured or gemini_configured,
+        "ai_provider": "openai" if openai_configured else ("gemini" if gemini_configured else "local"),
+    }
+
+
 @router.get("/api/advisor/status", tags=["Advisor & Alerts"])
 async def advisor_status(
     runtime: Any = Depends(_get_runtime),
     _: User = Depends(get_user_workspace_account),
 ) -> dict[str, Any]:
-    """Return whether Gemini AI is configured for the troubleshooting chatbot."""
-    return {
-        "gemini_configured": bool((runtime.settings.gemini_api_key or "").strip()),
-        "gemini_model": runtime.settings.gemini_model,
-    }
+    """Return whether OpenAI or Gemini AI is configured for the troubleshooting chatbot."""
+    return _advisor_status_payload(runtime.settings)
 
 
 @router.put("/api/admin/ai-settings", tags=["Admin Operations"])
@@ -2652,14 +2664,23 @@ async def update_ai_settings(
     runtime: Any = Depends(_get_runtime),
     _: User = Depends(require_admin),
 ) -> dict[str, Any]:
-    """Update Gemini API key and model in runtime settings (admin only)."""
-    runtime.settings.gemini_api_key = payload.gemini_api_key.strip()
+    """Update OpenAI or Gemini API key and model in runtime settings (admin only)."""
+    raw_gemini = payload.gemini_api_key.strip()
+    raw_openai = payload.openai_api_key.strip()
+
+    if raw_openai or "openai_api_key" in payload.model_fields_set:
+        runtime.settings.openai_api_key = raw_openai
+    elif raw_gemini.startswith("sk-"):
+        runtime.settings.openai_api_key = raw_gemini
+        runtime.settings.gemini_api_key = ""
+    else:
+        runtime.settings.gemini_api_key = raw_gemini
+
     if payload.gemini_model.strip():
         runtime.settings.gemini_model = payload.gemini_model.strip()
-    return {
-        "gemini_configured": bool(runtime.settings.gemini_api_key),
-        "gemini_model": runtime.settings.gemini_model,
-    }
+    if payload.openai_model.strip():
+        runtime.settings.openai_model = payload.openai_model.strip()
+    return _advisor_status_payload(runtime.settings)
 
 
 @router.post("/api/advisor/chat", dependencies=[Depends(rate_limit("advisor_chat", limit=20, window_seconds=60))], tags=["Advisor & Alerts"])
